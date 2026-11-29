@@ -9,37 +9,34 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-/* Christmas hunt NFC station. Each phone checks in with a name tag, then every tag
-   shows that person's own reading. Three secret words open the Gold Star tag. */
-:root{--bg:#0f3b2e;--face:#165443;--ink:#f6fbf8;--dim:#acd0c2;--gold:#f2c14e;--line:rgba(255,255,255,.16)}
+/* Christmas hunt NFC station. Each phone checks in with a name tag. The group moves
+   together from tag to tag. Every tag shows each phone a different piece of the hint
+   to the next stop, and the temperature climbs as they go. */
+:root{--bg:#0f3b2e;--face:rgba(255,255,255,.1);--ink:#f6fbf8;--dim:#cfe3db;--gold:#f2c14e;--line:rgba(255,255,255,.2)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:17px/1.45 Rubik,system-ui,sans-serif;transition:background .4s}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:17px/1.45 Rubik,system-ui,sans-serif;transition:background .5s}
 main{max-width:520px;margin:0 auto;padding:max(20px,env(safe-area-inset-top)) 18px 40px}
 h1{font:400 28px/1.1 'Archivo Black',sans-serif;margin:6px 0 12px}
+h2{font:400 20px/1.2 'Archivo Black',sans-serif;margin:22px 0 6px}
 .who{display:flex;justify-content:space-between;align-items:center;color:var(--dim);font-size:15px}
-.who b{color:var(--ink)}
+.who b{font-weight:700}
 .therm{margin:22px auto 10px;text-align:center}
 .temp{font:400 clamp(64px,24vw,110px)/1 'Archivo Black',sans-serif;font-variant-numeric:tabular-nums}
 .word{font:400 22px/1.2 'Archivo Black',sans-serif;color:var(--dim);margin-top:6px;letter-spacing:.04em}
 .bar{height:16px;border-radius:99px;background:linear-gradient(90deg,#4cc9f0,#b388ff,#ff8c42,#e63946);position:relative;margin:18px 4px}
-.bar i{position:absolute;top:-7px;width:30px;height:30px;border-radius:50%;background:#fff;border:4px solid var(--bg);transform:translateX(-50%);transition:left .6s}
-.card{background:var(--face);border-radius:16px;padding:16px 18px;margin:16px 0;font-size:19px}
-.card.secret{border:3px dashed var(--gold);text-align:center}
-.secret .sw{font:400 34px/1.1 'Archivo Black',sans-serif;color:var(--gold);letter-spacing:.06em;margin:6px 0}
-.small{color:var(--dim);font-size:14px}
-input{width:100%;min-height:52px;border-radius:12px;border:2px solid var(--line);background:#0b2e24;color:var(--ink);font:700 20px Rubik,sans-serif;padding:0 14px;margin:6px 0;text-transform:uppercase}
-button{min-height:52px;width:100%;border-radius:14px;border:0;background:var(--gold);color:#1d1500;font:400 20px 'Archivo Black',sans-serif;margin-top:10px}
-button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line);font:500 15px Rubik,sans-serif;min-height:44px}
-.err{color:#ff9aa8;min-height:24px;font-weight:700}
-.reveal{text-align:center;font:400 30px/1.2 'Archivo Black',sans-serif;color:var(--gold);margin:18px 0}
-/* host sheet */
-table{width:100%;border-collapse:collapse;font-size:14px;margin:10px 0 24px}
+.bar i{position:absolute;top:-7px;width:30px;height:30px;border-radius:50%;background:#fff;border:4px solid rgba(0,0,0,.35);transform:translateX(-50%)}
+.card{background:var(--face);border-radius:16px;padding:16px 18px;margin:16px 0;font-size:18px}
+.piece{border:3px solid var(--pc,var(--gold));text-align:center}
+.piece .lbl{font-size:14px;color:var(--dim);text-transform:uppercase;letter-spacing:.08em}
+.piece .txt{font:400 26px/1.25 'Archivo Black',sans-serif;margin:8px 0 4px}
+.small{color:var(--dim);font-size:15px;text-align:center}
+button.ghost{min-height:44px;width:100%;border-radius:14px;background:transparent;color:var(--ink);border:1px solid var(--line);font:500 15px Rubik,sans-serif;margin-top:10px}
+table{width:100%;border-collapse:collapse;font-size:14px;margin:8px 0 20px}
 th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
 th{color:var(--dim);font-weight:500}
 td code{font-size:12px;word-break:break-all;color:var(--gold)}
-.todo{color:#ff9aa8;font-weight:700}
-@media print{body{background:#fff;color:#000}td code{color:#000}.noprint{display:none}}
-.flake{position:fixed;top:-20px;pointer-events:none;font-size:22px;animation:fall linear forwards}
+@media print{body{background:#fff!important;color:#000}td code{color:#000}.noprint{display:none}}
+.flake{position:fixed;top:-30px;pointer-events:none;font-size:24px;animation:fall linear forwards}
 @keyframes fall{to{transform:translateY(110vh) rotate(360deg)}}
 </style>
 </head>
@@ -47,14 +44,11 @@ td code{font-size:12px;word-break:break-all;color:var(--gold)}
 <main id="app"></main>
 <script>
 /* =====================================================================
-   EDIT THIS SECTION. Everything the players see comes from here.
-   - Each tag's "where" is only for you (shows on the host sheet).
-   - TRAILS: each person's readings, in order. "tag" is a letter from TAGS.
-     The first reading shows when they tap their name tag.
-     The last reading is the hottest one and shows their secret word.
-   - Tapping a tag that isn't on their trail shows "cold" and repeats their
-     last hint, so nobody gets lost.
-   - Lines with [brackets] are placeholders. The host sheet flags them.
+   EDIT THIS SECTION.
+   PEOPLE: name, color, and the ID written on their name tag.
+   STOPS: in order. The name tags count as the start. Each stop's
+   "pieces" are what each phone shows there; together they point to the
+   NEXT stop. "where" is only for the host sheet.
    ===================================================================== */
 const PEOPLE = {
   X: {name: "Xander", color: "#e63946", nameTag: "as9wj5"},
@@ -62,72 +56,58 @@ const PEOPLE = {
   N: {name: "Nan",    color: "#4cc9f0", nameTag: "y7hcq3"}
 };
 
-const TAGS = {
-  A: {id: "eiio1a", where: "[spot for tag A]"},
-  B: {id: "nn7idp", where: "[spot for tag B]"},
-  C: {id: "5o7dk2", where: "[spot for tag C]"},
-  D: {id: "ri5xsf", where: "[spot for tag D]"},
-  E: {id: "65lejk", where: "[spot for tag E]"},
-  F: {id: "rb1k10", where: "[spot for tag F]"},
-  G: {id: "m98mkt", where: "[spot for tag G]"},
-  H: {id: "wywr2g", where: "[spot for tag H]"}
-};
-
-const GOLD_STAR = {id: "8ldck3", where: "[spot for the Gold Star tag]"};
-
-// Each person's trail. Temps should climb toward the last step.
-const TRAILS = {
-  X: {
-    start: {temp: 15, say: "[Xander's first hint, toward his first tag]"},
-    steps: [
-      {tag: "A", temp: 40, say: "[hint toward Xander's next tag]"},
-      {tag: "C", temp: 62, say: "[hint toward Xander's next tag]"},
-      {tag: "F", temp: 81, say: "[hint toward Xander's last tag]"},
-      {tag: "H", temp: 100}
-    ],
-    word: "FROSTY"
-  },
-  L: {
-    start: {temp: 18, say: "[Liam's first hint]"},
-    steps: [
-      {tag: "B", temp: 37, say: "[hint toward Liam's next tag]"},
-      {tag: "E", temp: 58, say: "[hint toward Liam's next tag]"},
-      {tag: "C", temp: 83, say: "[hint toward Liam's last tag]"},
-      {tag: "G", temp: 100}
-    ],
-    word: "TINSEL"
-  },
-  N: {
-    start: {temp: 20, say: "[Nan's first hint]"},
-    steps: [
-      {tag: "D", temp: 45, say: "[hint toward Nan's next tag]"},
-      {tag: "A", temp: 70, say: "[hint toward Nan's last tag]"},
-      {tag: "E", temp: 100}
-    ],
-    word: "COCOA"
+const START = {
+  temp: 15,
+  pieces: {
+    X: "Lift a pot to find it.",
+    L: "It's on something that belongs to someone with four legs.",
+    N: "Find something you'd toss in a stew."
   }
 };
 
-// Shown when all three words go into the Gold Star tag.
-const REVEAL = "[next hiding spot]";
+const STOPS = [
+  {id: "eiio1a", where: "Under the bay leaf plant on Winston's crate", temp: 30, pieces: {
+    X: "Look up, not in.",
+    L: "It's where socks go missing.",
+    N: "Find a door, not a drawer."}},
+  {id: "nn7idp", where: "Cabinet above the laundry machine", temp: 45, pieces: {
+    X: "Get down on your knees.",
+    L: "Go to the room Winston isn't allowed in.",
+    N: "Find the seat that comes with its own instrument."}},
+  {id: "5o7dk2", where: "Under the piano bench (bedroom)", temp: 60, pieces: {
+    X: "Find the desk with no TV nearby.",
+    L: "Find where the glue, stickers and markers live.",
+    N: "Count down four."}},
+  {id: "ri5xsf", where: "Craft caddy, 4th drawer (main-floor office)", temp: 75, pieces: {
+    X: "Go where things get built and fixed.",
+    L: "Find the router.",
+    N: "Look on its base, not its bit."}},
+  {id: "65lejk", where: "Wood router (workshop, downstairs)", temp: 90, pieces: {
+    X: "Find the TV that shares a room with a desk.",
+    L: "It has buttons, but it isn't a phone.",
+    N: "Point it at the big screen and press play."}},
+  {id: "rb1k10", where: "Roku remote, battery cover (downstairs office)", temp: 100, last: true, pieces: {
+    X: "Head back up the stairs.",
+    L: "Go where we eat when company comes.",
+    N: "Congrats, you're done! Go find your next clue."}}
+];
+const NEXT_CLUE = "Dining room table";   // host sheet only
 /* ===================== END OF EDIT SECTION ===================== */
 
 const $ = s => document.querySelector(s);
 const app = $("#app");
 const store = {
   get(k){ try { return JSON.parse(localStorage.getItem("hotcold." + k)); } catch(e){ return null; } },
-  set(k,v){ try { localStorage.setItem("hotcold." + k, JSON.stringify(v)); } catch(e){} }
+  set(k,v){ try { localStorage.setItem("hotcold." + k, JSON.stringify(v)); } catch(e){} },
+  clear(){ try { Object.keys(localStorage).filter(k => k.startsWith("hotcold.")).forEach(k => localStorage.removeItem(k)); } catch(e){} }
 };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const params = new URLSearchParams(location.search);
-const t = params.get("t");
 
 function tint(temp){
-  // cold blue-green to hot red background
   const p = Math.max(0, Math.min(1, temp / 100));
-  const cold = [15,59,46], hot = [122,22,30];
-  const c = cold.map((v,i) => Math.round(v + (hot[i]-v) * p));
-  document.body.style.background = "rgb(" + c.join(",") + ")";
+  const cold = [15,59,46], hot = [140,24,34];
+  document.body.style.background = "rgb(" + cold.map((v,i) => Math.round(v + (hot[i]-v) * p)).join(",") + ")";
 }
 function label(temp){
   if (temp >= 100) return "ON FIRE!";
@@ -135,14 +115,6 @@ function label(temp){
   if (temp >= 55) return "Warmer";
   if (temp >= 35) return "Cool";
   return "Freezing";
-}
-function header(p){
-  return '<div class="who"><span>Phone of <b style="color:' + p.color + '">' + esc(p.name) + '</b></span><span>Hot or Cold?</span></div>';
-}
-function gauge(temp){
-  tint(temp);
-  return '<div class="therm"><div class="temp">' + temp + '°F</div><div class="word">' + label(temp) + '</div></div>' +
-         '<div class="bar"><i style="left:' + Math.max(2, Math.min(98, temp)) + '%"></i></div>';
 }
 function snow(n){
   for (let i = 0; i < n; i++) {
@@ -156,94 +128,59 @@ function snow(n){
   }
 }
 
-function showReading(key, r, extra){
+function screen(key, temp, piece, intro, done){
   const p = PEOPLE[key];
-  app.innerHTML = header(p) + gauge(r.temp) + (r.say ? '<div class="card">' + esc(r.say) + '</div>' : "") + (extra || "");
+  tint(temp);
+  app.innerHTML =
+    '<div class="who"><span>Phone of <b style="color:' + p.color + '">' + esc(p.name) + '</b></span><span>Hot or Cold?</span></div>' +
+    (intro || "") +
+    '<div class="therm"><div class="temp">' + temp + '°F</div><div class="word">' + label(temp) + '</div></div>' +
+    '<div class="bar"><i style="left:' + Math.max(3, Math.min(97, temp)) + '%"></i></div>' +
+    '<div class="card piece" style="--pc:' + p.color + '"><div class="lbl">Your piece of the hint</div><div class="txt">' + esc(piece) + '</div></div>' +
+    '<p class="small">' + (done ? "" : "Read it out loud. Put all three pieces together to find the next tag.") + '</p>';
 }
 
 function checkIn(key){
   store.set("me", key);
-  const p = PEOPLE[key], tr = TRAILS[key];
-  store.set("last." + key, tr.start);
-  app.innerHTML = header(p) + '<h1>Hi ' + esc(p.name) + '!</h1>' +
-    '<div class="card">This phone now belongs to you. Tap tags around the house. Each one tells you how hot you are. Find your hottest tag to get a secret word.</div>';
-  const r = tr.start;
-  app.innerHTML += gauge(r.temp) + '<div class="card">' + esc(r.say) + '</div>';
+  const intro = '<h1>Hi ' + esc(PEOPLE[key].name) + '!</h1><div class="card">This phone is yours now. At every tag, each phone shows a different piece of the hint. You need all three to find the next one. The closer you get, the hotter it gets.</div>';
+  screen(key, START.temp, START.pieces[key], intro);
 }
 
-function tagTap(letter){
+function stopTap(i){
   const me = store.get("me");
   if (!me || !PEOPLE[me]) return whoAreYou();
-  const tr = TRAILS[me];
-  const i = tr.steps.findIndex(s => s.tag === letter);
-  if (i === -1) {
-    const last = store.get("last." + me) || tr.start;
-    tint(5);
-    app.innerHTML = header(PEOPLE[me]) + gauge(5) +
-      '<div class="card">Brrr. This tag is not on your trail. Your last hint was:</div>' +
-      '<div class="card">' + esc(last.say || "Keep looking.") + '</div>';
-    return;
-  }
-  const step = tr.steps[i];
-  if (i === tr.steps.length - 1) {
-    store.set("found." + me, true);
-    showReading(me, step, '<div class="card secret">Your secret word is<div class="sw">' + esc(tr.word) +
-      '</div><span class="small">Find the other two. When you have all three words, find the Gold Star tag.</span></div>');
-    snow(24);
-    return;
-  }
-  store.set("last." + me, step);
-  showReading(me, step);
+  const s = STOPS[i];
+  screen(me, s.temp, s.pieces[me], "", s.last);
+  if (s.last) snow(50);
 }
 
 function whoAreYou(){
-  app.innerHTML = '<h1>Who is holding this phone?</h1><div class="card">Find the tag with your name on it and tap it first.</div>';
-}
-
-function goldStar(){
-  app.innerHTML = '<h1>★ The Gold Star</h1><div class="card">Type all three secret words. Any order works.</div>' +
-    '<input id="w1" autocomplete="off" autocapitalize="characters"><input id="w2" autocomplete="off" autocapitalize="characters"><input id="w3" autocomplete="off" autocapitalize="characters">' +
-    '<div class="err" id="err"></div><button id="go">Unlock</button>';
-  $("#go").onclick = () => {
-    const want = Object.values(TRAILS).map(x => x.word.toUpperCase()).sort().join("|");
-    const got = ["#w1","#w2","#w3"].map(s => $(s).value.trim().toUpperCase()).sort().join("|");
-    if (got === want) {
-      tint(100);
-      app.innerHTML = '<h1>You did it!</h1><div class="card">Your next clue is hiding at:</div><div class="reveal">' + esc(REVEAL) + '</div>';
-      snow(60);
-    } else {
-      $("#err").textContent = "Not quite. Check your spelling, or go find a missing word.";
-    }
-  };
+  app.innerHTML = '<h1>Who is holding this phone?</h1><div class="card">Find the tag with your name on it and tap it first. Then tap this tag again.</div>';
 }
 
 function hostSheet(){
   const base = location.origin + location.pathname + "?t=";
-  const todo = s => /\[.*\]/.test(s) ? '<span class="todo">' + esc(s) + '</span>' : esc(s);
-  let h = '<h1>Hot or Cold: host sheet</h1><p class="small">Write each URL onto its tag with the NFC Tools app (Write → Add a record → URL). Red text is still a placeholder in hot.html. Test every tag on every phone.</p>';
-  h += '<h2>Name tags</h2><table><tr><th>Tag</th><th>URL</th></tr>';
+  let h = '<h1>Hot or Cold: host sheet</h1><p>Write each URL onto its tag with NFC Tools (Write → Add a record → URL). Test every tag on every phone, then tap "Reset this phone" below.</p>';
+  h += '<h2>Name tags (start, all together)</h2><table><tr><th>Tag</th><th>URL</th></tr>';
   for (const k in PEOPLE) h += '<tr><td>' + esc(PEOPLE[k].name) + '</td><td><code>' + base + PEOPLE[k].nameTag + '</code></td></tr>';
-  h += '</table><h2>Trail tags</h2><table><tr><th>Tag</th><th>Where</th><th>URL</th></tr>';
-  for (const L in TAGS) h += '<tr><td>' + L + '</td><td>' + todo(TAGS[L].where) + '</td><td><code>' + base + TAGS[L].id + '</code></td></tr>';
-  h += '<tr><td>★</td><td>' + todo(GOLD_STAR.where) + '</td><td><code>' + base + GOLD_STAR.id + '</code></td></tr></table>';
-  h += '<h2>Trails</h2><table><tr><th>Who</th><th>Readings in order</th><th>Word</th></tr>';
-  for (const k in TRAILS) {
-    const tr = TRAILS[k];
-    h += '<tr><td>' + esc(PEOPLE[k].name) + '</td><td>Name tag ' + tr.start.temp + '°: ' + todo(tr.start.say) + '<br>' +
-      tr.steps.map(s => s.tag + ' ' + s.temp + '°' + (s.say ? ': ' + todo(s.say) : ' (word)')).join('<br>') + '</td><td>' + esc(tr.word) + '</td></tr>';
-  }
-  h += '</table><p>Gold Star reveal: ' + todo(REVEAL) + '</p>';
-  h += '<div class="noprint"><button class="ghost" id="rst">Reset this phone (clear check-in and progress)</button></div>';
+  h += '</table><h2>Stops in order</h2><table><tr><th>#</th><th>Where</th><th>URL</th></tr>';
+  STOPS.forEach((s, i) => h += '<tr><td>' + (i + 1) + '</td><td>' + esc(s.where) + ' (' + s.temp + '°F)</td><td><code>' + base + s.id + '</code></td></tr>');
+  h += '</table><p>Last stop sends them to: <b>' + esc(NEXT_CLUE) + '</b></p>';
+  h += '<h2>Hint pieces</h2><table><tr><th>Tag</th><th>Xander</th><th>Liam</th><th>Nan</th></tr>';
+  [{where: "Name tags", pieces: START.pieces}].concat(STOPS).forEach(s =>
+    h += '<tr><td>' + esc(s.where) + '</td><td>' + esc(s.pieces.X) + '</td><td>' + esc(s.pieces.L) + '</td><td>' + esc(s.pieces.N) + '</td></tr>');
+  h += '</table><div class="noprint"><button class="ghost" id="rst">Reset this phone (clears its check-in)</button><p class="small" id="msg"></p></div>';
   app.innerHTML = h;
-  $("#rst").onclick = () => { try { Object.keys(localStorage).filter(k => k.startsWith("hotcold.")).forEach(k => localStorage.removeItem(k)); } catch(e){} alert("This phone is reset."); };
+  $("#rst").onclick = () => { store.clear(); $("#msg").textContent = "This phone is reset."; };
 }
 
 (function route(){
   if (params.has("host")) return hostSheet();
+  const t = params.get("t");
   if (!t) return whoAreYou();
   for (const k in PEOPLE) if (PEOPLE[k].nameTag === t) return checkIn(k);
-  for (const L in TAGS) if (TAGS[L].id === t) return tagTap(L);
-  if (t === GOLD_STAR.id) return goldStar();
+  const i = STOPS.findIndex(s => s.id === t);
+  if (i > -1) return stopTap(i);
   app.innerHTML = '<h1>Hmm</h1><div class="card">This tag is not part of the hunt.</div>';
 })();
 </script>

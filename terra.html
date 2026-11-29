@@ -46,6 +46,15 @@ button:disabled{opacity:.45;cursor:default}
 .tip{font-size:13px;opacity:.75;margin:8px 0 0}
 .hint{background:rgba(255,255,255,.1);border-radius:10px;padding:8px 12px;margin-top:10px;font-size:15px}
 .final .clue{font-size:24px}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.top button{min-height:36px;padding:0 12px;font-size:14px}
+.card.mini{padding:10px 12px}
+.mini-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.mini-row .label{flex:1;font-size:15px}
+.mini-row .go{width:auto;margin:0}
+.card.mini .msg{margin-top:6px;min-height:0}
+.win{font:700 30px/1.15 'Mountains of Christmas',cursive;color:var(--gold);margin:8px 0 4px}
+.place{margin:0 0 6px;opacity:.85}
 .host{background:var(--cran);color:#fff;font-size:13px;padding:6px 10px;border-radius:8px;margin-top:10px}
 @media(max-width:600px){
   .card{top:0;left:0;width:100%;border-radius:0 0 18px 18px;border-width:0 0 3px;max-height:62vh;padding:14px 16px 16px}
@@ -67,7 +76,7 @@ const TITLE = "Christmas Travel Hunt";
 const FINAL_MESSAGE = "You found all six!\nYour next clue is hidden ______.";
 /* Stops are base64-encoded so a peek at the page source won't give away answers.
    To edit them, ask Claude to re-encode the list. Add ?host to the URL to test. */
-const STOPS_B64 = "W3siY2x1ZSI6ICJGb3VyIG9mIHVzIGZseSB3aGVuIHRoZSBGZWJydWFyeSBzbm93XG5UdXJucyBpbnRvIGNhc3RsZXMgYW5kIGRyYWdvbnMgb24gc2hvdy5cbkZpbmQgdGhlIGNpdHkgd2hvc2UgbmFtZSdzIG9uIGEgY2FuIG9mIGNvbGQgYmVlcixcbldlJ2xsIGJlIHRoZXJlIGluIHNub3cgYm9vdHMgZWFybHkgbmV4dCB5ZWFyLiIsICJsYXQiOiA0My4wNjE4LCAibG5nIjogMTQxLjM1NDUsICJyIjogMzAsICJuYW1lcyI6IFsic2FwcG9ybyJdLCAiaGludCI6ICJMb29rIG5vcnRoIGluIEphcGFuLCBvbiB0aGUgaXNsYW5kIG9mIEhva2thaWRvLiIsICJ5ZXMiOiAiU2FwcG9ybyEgUGFjayB0aGUgc25vdyBib290cy4ifSwgeyJjbHVlIjogIldoZXJlIE5hbiBtZWV0cyB1cyBmb3IgY29mZmVlIGFuZCBjYXRjaGVzIHVzIHVwLFxuRmluZCB0aGUgcGxhY2UgdGhhdCB3ZSBsb3ZlIGZvciBhIGNoYXQgYW5kIGEgY3VwLiIsICJsYXQiOiAzOS41NjQ2ODIsICJsbmciOiAtMTA1LjEwODE5LCAiciI6IDEsICJuYW1lcyI6IFsidmVsbGljaG9yIl0sICJoaW50IjogIkEgYm9vay1saW5lZCBjb2ZmZWUgc2hvcCBpbiB0aGUgc291dGggbWV0cm8uIiwgInllcyI6ICJWZWxsaWNob3IhIENvZmZlZSdzIG9uIE5hbi4iLCAibnVkZ2UiOiB7Im1hdGNoIjogImdvbGRlbiIsICJtc2ciOiAiUmlnaHQgc2hvcCwgd3JvbmcgbG9jYXRpb24uIFRyeSB0aGUgb3RoZXIgb25lLiJ9fSwgeyJjbHVlIjogIk91ciBmdXR1cmUgZG9jIG5lYXJseSBzaWduZWQgb24gdGhlIGxpbmVcbkF0IHRoZSBydW5uZXItdXAgc2Nob29sLCBhbmQgaXQgd291bGQgaGF2ZSBiZWVuIGZpbmUuXG5UaGUgdG93biBzaGFyZXMgaXRzIG5hbWUgd2l0aCBhIGZsYWcgYmVhcmluZyBhIHRyZWUsXG5CdXQgZmluZCB0aGUgc21hbGwgb25lLCBmYXIgZnJvbSB0aGUgc2VhLiIsICJsYXQiOiA0NC41MzY1LCAibG5nIjogLTEyMi45MDcsICJyIjogMTIsICJuYW1lcyI6IFsibGViYW5vbiwgbGlubiIsICJsZWJhbm9uLCBvcmVnb24iXSwgIm51ZGdlIjogeyJtYXRjaCI6ICJsZWJhbm9uIiwgIm1zZyI6ICJSaWdodCBuYW1lLiBXcm9uZyBMZWJhbm9uLiBUaGluayBQYWNpZmljIE5vcnRod2VzdC4ifSwgImhpbnQiOiAiSXQncyBpbiB0aGUgV2lsbGFtZXR0ZSBWYWxsZXksIGluIHRoZSBVUy4iLCAieWVzIjogIkxlYmFub24sIE9yZWdvbi4gQ2xvc2UgY2FsbCwgRG9jISJ9LCB7ImNsdWUiOiAiQSBib2FyZCBvZiBjdXJlZCBtZWF0cyBpbiBhbiBvY2Vhbi1zaWRlIGJyZWV6ZSxcblNpeCBvZiB1cyBzbmFja2luZyBvbiBzYXVzYWdlIGFuZCBjaGVlc2UuXG5JbiB3YXJ0aW1lIGNhbWUgc3BpZXMgYW5kIGV4aWxlZCBraW5ncyB0byBpdHMgc2hvcmUsXG5BbmQgb25lIHNweSdzIG5pZ2h0IGF0IHRoZSB0YWJsZXMgYmVjYW1lIEJvbmQgbG9yZS4iLCAibGF0IjogMzguNzA1NywgImxuZyI6IC05LjM5NzcsICJyIjogNCwgIm5hbWVzIjogWyJlc3RvcmlsIl0sICJoaW50IjogIkEgYmVhY2ggdG93biBvbiB0aGUgY29hc3Qgd2VzdCBvZiBMaXNib24uIiwgInllcyI6ICJFc3RvcmlsISBQYXNzIHRoZSBjaGVlc2UuIn0sIHsiY2x1ZSI6ICJUaGUgV2ludGVyIEdhbWVzIG9wZW5lZCBvbmUgY29sZCBGZWJydWFyeSBuaWdodFxuSW4gYSBzb2NjZXIgc3RhZGl1bSBibGF6aW5nIHdpdGggbGlnaHQuXG5Ud28gcml2YWwgY2x1YnMgc2hhcmUgaXQgdGhlIHJlc3Qgb2YgdGhlIHllYXIsXG5GaW5kIHRoZSBzdGFuZHMgd2hlcmUgd2UgY2hlZXJlZCB3aGVuIHRoZSBmaXZlIHJpbmdzIGFwcGVhcmVkLiIsICJsYXQiOiA0NS40NzgxLCAibG5nIjogOS4xMjQsICJyIjogNCwgIm5hbWVzIjogWyJzYW4gc2lybyIsICJnaXVzZXBwZSBtZWF6emEiXSwgImhpbnQiOiAiTWlsYW4ncyBnaWFudCBzdGFkaXVtLiBab29tIGluIG9uIHRoZSBzdGFkaXVtIGl0c2VsZi4iLCAieWVzIjogIlNhbiBTaXJvISBGb3J6YSEifSwgeyJjbHVlIjogIldpdGggaG91cnMgb2YgbGF5b3ZlciBhbmQgcGxlbnR5IHRvIHNwYXJlLFxuVGhyZWUgdHJhdmVsZXJzIGxvdW5nZWQgbGlrZSB0aGV5IGhhZG4ndCBhIGNhcmUuXG5CdXQgbm9ib2R5IG5vdGljZWQgdGhlIGNsb2NrcyBoYWQgbW92ZWQgb24sXG5TbyB0aGV5IHNwcmludGVkIHRvIGJvYXJkIGJlZm9yZSBpdCB3YXMgZ29uZS4iLCAibGF0IjogMjUuNzk1OSwgImxuZyI6IC04MC4yODcsICJyIjogNCwgIm5hbWVzIjogWyJtaWFtaSBpbnRlcm5hdGlvbmFsIl0sICJoaW50IjogIkFuIGFpcnBvcnQgaW4gRmxvcmlkYS4iLCAieWVzIjogIk1pYW1pIGFpcnBvcnQuIFJ1biEifV0=";
+const STOPS_B64 = "W3siY2x1ZSI6ICJGb3VyIG9mIHVzIGZseSB3aGVuIHRoZSBGZWJydWFyeSBzbm93XG5UdXJucyBpbnRvIGNhc3RsZXMgYW5kIGRyYWdvbnMgb24gc2hvdy5cbkZpbmQgdGhlIGNpdHkgd2hvc2UgbmFtZSdzIG9uIGEgY2FuIG9mIGNvbGQgYmVlcixcbldlJ2xsIGJlIHRoZXJlIGluIHNub3cgYm9vdHMgZWFybHkgbmV4dCB5ZWFyLiIsICJsYXQiOiA0My4wNjE4LCAibG5nIjogMTQxLjM1NDUsICJyIjogMzAsICJuYW1lcyI6IFsic2FwcG9ybyJdLCAiaGludCI6ICJMb29rIG5vcnRoIGluIEphcGFuLCBvbiB0aGUgaXNsYW5kIG9mIEhva2thaWRvLiIsICJ5ZXMiOiAiU2FwcG9ybyEgUGFjayB0aGUgc25vdyBib290cy4iLCAicGxhY2UiOiAiU2FwcG9ybywgSG9ra2FpZG8sIEphcGFuIn0sIHsiY2x1ZSI6ICJXaGVyZSBOYW4gbWVldHMgdXMgZm9yIGNvZmZlZSBhbmQgY2F0Y2hlcyB1cyB1cCxcbkZpbmQgdGhlIHBsYWNlIHRoYXQgd2UgbG92ZSBmb3IgYSBjaGF0IGFuZCBhIGN1cC4iLCAibGF0IjogMzkuNTY0NjgyLCAibG5nIjogLTEwNS4xMDgxOSwgInIiOiAxLCAibmFtZXMiOiBbInZlbGxpY2hvciJdLCAiaGludCI6ICJBIGJvb2stbGluZWQgY29mZmVlIHNob3AgaW4gdGhlIHNvdXRoIG1ldHJvLiIsICJ5ZXMiOiAiVmVsbGljaG9yISBDb2ZmZWUncyBvbiBOYW4uIiwgIm51ZGdlIjogeyJtYXRjaCI6ICJnb2xkZW4iLCAibXNnIjogIlJpZ2h0IHNob3AsIHdyb25nIGxvY2F0aW9uLiBUcnkgdGhlIG90aGVyIG9uZS4ifSwgInBsYWNlIjogIlZlbGxpY2hvciBDb2ZmZWUgUm9hc3RlcnMsIEtlbiBDYXJ5bCwgQ29sb3JhZG8ifSwgeyJjbHVlIjogIk91ciBmdXR1cmUgZG9jIG5lYXJseSBzaWduZWQgb24gdGhlIGxpbmVcbkF0IHRoZSBydW5uZXItdXAgc2Nob29sLCBhbmQgaXQgd291bGQgaGF2ZSBiZWVuIGZpbmUuXG5UaGUgdG93biBzaGFyZXMgaXRzIG5hbWUgd2l0aCBhIGZsYWcgYmVhcmluZyBhIHRyZWUsXG5CdXQgZmluZCB0aGUgc21hbGwgb25lLCBmYXIgZnJvbSB0aGUgc2VhLiIsICJsYXQiOiA0NC41MzY1LCAibG5nIjogLTEyMi45MDcsICJyIjogMTIsICJuYW1lcyI6IFsibGViYW5vbiwgbGlubiIsICJsZWJhbm9uLCBvcmVnb24iXSwgIm51ZGdlIjogeyJtYXRjaCI6ICJsZWJhbm9uIiwgIm1zZyI6ICJSaWdodCBuYW1lLiBXcm9uZyBMZWJhbm9uLiBUaGluayBQYWNpZmljIE5vcnRod2VzdC4ifSwgImhpbnQiOiAiSXQncyBpbiB0aGUgV2lsbGFtZXR0ZSBWYWxsZXksIGluIHRoZSBVUy4iLCAieWVzIjogIkxlYmFub24sIE9yZWdvbi4gQ2xvc2UgY2FsbCwgRG9jISIsICJwbGFjZSI6ICJMZWJhbm9uLCBPcmVnb24ifSwgeyJjbHVlIjogIkEgYm9hcmQgb2YgY3VyZWQgbWVhdHMgaW4gYW4gb2NlYW4tc2lkZSBicmVlemUsXG5TaXggb2YgdXMgc25hY2tpbmcgb24gc2F1c2FnZSBhbmQgY2hlZXNlLlxuSW4gd2FydGltZSBjYW1lIHNwaWVzIGFuZCBleGlsZWQga2luZ3MgdG8gaXRzIHNob3JlLFxuQW5kIG9uZSBzcHkncyBuaWdodCBhdCB0aGUgdGFibGVzIGJlY2FtZSBCb25kIGxvcmUuIiwgImxhdCI6IDM4LjcwNTcsICJsbmciOiAtOS4zOTc3LCAiciI6IDQsICJuYW1lcyI6IFsiZXN0b3JpbCJdLCAiaGludCI6ICJBIGJlYWNoIHRvd24gb24gdGhlIGNvYXN0IHdlc3Qgb2YgTGlzYm9uLiIsICJ5ZXMiOiAiRXN0b3JpbCEgUGFzcyB0aGUgY2hlZXNlLiIsICJwbGFjZSI6ICJFc3RvcmlsLCBQb3J0dWdhbCJ9LCB7ImNsdWUiOiAiVGhlIFdpbnRlciBHYW1lcyBvcGVuZWQgb25lIGNvbGQgRmVicnVhcnkgbmlnaHRcbkluIGEgc29jY2VyIHN0YWRpdW0gYmxhemluZyB3aXRoIGxpZ2h0LlxuVHdvIHJpdmFsIGNsdWJzIHNoYXJlIGl0IHRoZSByZXN0IG9mIHRoZSB5ZWFyLFxuRmluZCB0aGUgc3RhbmRzIHdoZXJlIHdlIGNoZWVyZWQgd2hlbiB0aGUgZml2ZSByaW5ncyBhcHBlYXJlZC4iLCAibGF0IjogNDUuNDc4MSwgImxuZyI6IDkuMTI0LCAiciI6IDQsICJuYW1lcyI6IFsic2FuIHNpcm8iLCAiZ2l1c2VwcGUgbWVhenphIl0sICJoaW50IjogIk1pbGFuJ3MgZ2lhbnQgc3RhZGl1bS4gWm9vbSBpbiBvbiB0aGUgc3RhZGl1bSBpdHNlbGYuIiwgInllcyI6ICJTYW4gU2lybyEgRm9yemEhIiwgInBsYWNlIjogIlNhbiBTaXJvIFN0YWRpdW0sIE1pbGFuLCBJdGFseSJ9LCB7ImNsdWUiOiAiV2l0aCBob3VycyBvZiBsYXlvdmVyIGFuZCBwbGVudHkgdG8gc3BhcmUsXG5UaHJlZSB0cmF2ZWxlcnMgbG91bmdlZCBsaWtlIHRoZXkgaGFkbid0IGEgY2FyZS5cbkJ1dCBub2JvZHkgbm90aWNlZCB0aGUgY2xvY2tzIGhhZCBtb3ZlZCBvbixcblNvIHRoZXkgc3ByaW50ZWQgdG8gYm9hcmQgYmVmb3JlIGl0IHdhcyBnb25lLiIsICJsYXQiOiAyNS43OTU5LCAibG5nIjogLTgwLjI4NywgInIiOiA0LCAibmFtZXMiOiBbIm1pYW1pIGludGVybmF0aW9uYWwiXSwgImhpbnQiOiAiQW4gYWlycG9ydCBpbiBGbG9yaWRhLiIsICJ5ZXMiOiAiTWlhbWkgYWlycG9ydC4gUnVuISIsICJwbGFjZSI6ICJNaWFtaSBJbnRlcm5hdGlvbmFsIEFpcnBvcnQsIEZsb3JpZGEifV0=";
 /* ====================================== */
 
 const KEY = "terraHunt2026";
@@ -76,7 +85,7 @@ const decode = s => JSON.parse(decodeURIComponent(escape(atob(s))));
 const STOPS = decode(STOPS_B64);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
-let step = 0, pick = null, hintShown = false, marker = null, circles = [];
+let step = 0, pick = null, hintShown = false, marker = null, circles = [], solved = false, collapsed = false;
 try { step = Math.min(+localStorage.getItem(KEY) || 0, STOPS.length); } catch (e) {}
 const save = () => { try { localStorage.setItem(KEY, step); } catch (e) {} };
 
@@ -95,7 +104,7 @@ function setPick(lat, lng, name) {
   const b = document.getElementById("check"); if (b) b.disabled = false;
   const m = document.getElementById("msg"); if (m) { m.className = "msg"; m.textContent = name ? "Pin dropped at " + name.split(",").slice(0, 2).join(",") : "Pin dropped. Tap Check this spot."; }
 }
-map.on("click", e => { if (step < STOPS.length) setPick(e.latlng.lat, e.latlng.lng, ""); });
+map.on("click", e => { if (step < STOPS.length && !solved) setPick(e.latlng.lat, e.latlng.lng, ""); });
 
 function km(a, b) {
   const R = 6371, r = x => x * Math.PI / 180;
@@ -112,27 +121,58 @@ function render() {
     card.innerHTML = `<h1>${esc(TITLE)}</h1><div class="dots">${dots}</div>
       <p class="clue">${esc(FINAL_MESSAGE)}</p>
       <div class="row"><button class="alt" id="restart">Play again</button></div>${hostBox()}`;
-    document.getElementById("restart").onclick = () => { step = 0; save(); pick = null; if (marker) { map.removeLayer(marker); marker = null; } map.setView([30, 0], 2); render(); };
+    document.getElementById("restart").onclick = () => { step = 0; solved = false; save(); pick = null; if (marker) { map.removeLayer(marker); marker = null; } map.setView([30, 0], 2); render(); };
     bindHost(); return;
   }
   const s = STOPS[step];
-  hintShown = false;
+  const label = `Stop ${step + 1} of ${STOPS.length}`;
+  if (solved) {
+    const last = step === STOPS.length - 1;
+    card.className = "card";
+    card.innerHTML = `<h1>${esc(TITLE)}</h1><div class="dots">${dots.replace('class="dot now"', 'class="dot done"')}</div>
+      <p class="label">${label}</p>
+      <p class="win">${esc(s.yes || "You found it!")}</p>
+      ${s.place ? `<p class="place">${esc(s.place)}</p>` : ""}
+      <button class="go" id="next">${last ? "Finish ★" : "Next stop ▶"}</button>${hostBox()}`;
+    document.getElementById("next").onclick = next;
+    document.getElementById("next").focus();
+    bindHost(); return;
+  }
+  if (collapsed) {
+    card.className = "card mini";
+    card.innerHTML = `<div class="mini-row"><span class="label">${label}</span>
+      <button class="alt" id="show">Show clue</button>
+      <button class="go" id="check" ${pick ? "" : "disabled"}>Check</button></div>
+      <p class="msg" id="msg"></p>`;
+    document.getElementById("show").onclick = () => { collapsed = false; render(); };
+    document.getElementById("check").onclick = check;
+    return;
+  }
   card.className = "card";
-  card.innerHTML = `<h1>${esc(TITLE)}</h1><div class="dots" aria-label="Stop ${step + 1} of ${STOPS.length}">${dots}</div>
-    <p class="label">Stop ${step + 1} of ${STOPS.length}</p>
+  card.innerHTML = `<div class="top"><h1>${esc(TITLE)}</h1><button class="alt" id="hide" aria-label="Hide clue to see more map">Hide ▲</button></div>
+    <div class="dots" aria-label="${label}">${dots}</div>
+    <p class="label">${label}</p>
     <p class="clue">${esc(s.clue)}</p>
     <form id="sf"><input id="q" type="search" placeholder="Search a place" autocomplete="off" aria-label="Search a place"><button>Search</button></form>
     <ul class="results" id="res"></ul>
     <button class="go" id="check" ${pick ? "" : "disabled"}>Check this spot</button>
     <p class="msg" id="msg"></p>
-    <div class="row">${s.hint ? '<button class="alt" id="hintBtn">Hint</button>' : ""}</div>
-    <div id="hintBox"></div>
-    <p class="tip">Search, or tap the map to drop a pin.</p>${hostBox()}`;
+    <div class="row">${s.hint && !hintShown ? '<button class="alt" id="hintBtn">Hint</button>' : ""}</div>
+    <div id="hintBox">${hintShown ? `<div class="hint">${esc(s.hint)}</div>` : ""}</div>
+    <p class="tip">Search, or tap the map to drop a pin. Tap Hide for a bigger map.</p>${hostBox()}`;
   document.getElementById("sf").onsubmit = search;
   document.getElementById("check").onclick = check;
+  document.getElementById("hide").onclick = () => { collapsed = true; render(); };
   const hb = document.getElementById("hintBtn");
-  if (hb) hb.onclick = () => { document.getElementById("hintBox").innerHTML = `<div class="hint">${esc(s.hint)}</div>`; hb.remove(); };
+  if (hb) hb.onclick = () => { hintShown = true; document.getElementById("hintBox").innerHTML = `<div class="hint">${esc(s.hint)}</div>`; hb.remove(); };
   bindHost();
+}
+
+function next() {
+  step++; save(); solved = false; collapsed = false; hintShown = false; pick = null;
+  if (marker) { map.removeLayer(marker); marker = null; }
+  map.flyTo([30, 0], 2, { duration: 1.2 });
+  render();
 }
 
 async function search(e) {
@@ -163,9 +203,10 @@ function check() {
   const d = km(pick, s), name = pick.name.toLowerCase();
   const nameHit = (s.names || []).some(n => name.includes(n.toLowerCase())) && d < s.r * 5;
   if (d <= s.r || nameHit) {
-    msg.className = "msg good"; msg.textContent = s.yes || "You found it!";
-    document.getElementById("check").disabled = true;
-    setTimeout(() => { step++; save(); pick = null; if (marker) { map.removeLayer(marker); marker = null; } map.flyTo([30, 0], 2, { duration: 1.2 }); render(); }, 1800);
+    solved = true; collapsed = false;
+    if (marker) marker.setLatLng([s.lat, s.lng]);
+    map.flyTo([s.lat, s.lng], s.r >= 10 ? 9 : 14, { duration: 1.2 });
+    render();
     return;
   }
   msg.className = "msg bad";
@@ -184,9 +225,10 @@ function hostBox() {
 }
 function bindHost() {
   if (!host) return;
-  document.getElementById("hBack").onclick = () => { step = Math.max(0, step - 1); save(); render(); };
-  document.getElementById("hSkip").onclick = () => { step = Math.min(STOPS.length, step + 1); save(); render(); };
-  document.getElementById("hReset").onclick = () => { step = 0; save(); render(); };
+  const clear = () => { solved = false; collapsed = false; hintShown = false; pick = null; if (marker) { map.removeLayer(marker); marker = null; } };
+  document.getElementById("hBack").onclick = () => { clear(); step = Math.max(0, step - 1); save(); render(); };
+  document.getElementById("hSkip").onclick = () => { clear(); step = Math.min(STOPS.length, step + 1); save(); render(); };
+  document.getElementById("hReset").onclick = () => { clear(); step = 0; save(); render(); };
 }
 if (host) {
   STOPS.forEach((s, i) => circles.push(L.circle([s.lat, s.lng], { radius: s.r * 1000, color: "#c8102e" }).addTo(map).bindTooltip("Stop " + (i + 1))));

@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Christmas Travel Hunt</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: warm family game, Christmas morning.
+   IDEA: a travel postcard pinned over a world map.
+   PICTURE: the map itself, full screen, clue card floating on it.
+   COLOUR and TYPE: pine green card, cranberry accent, gold ornaments; Mountains of Christmas + Nunito.
+   LAYOUT: map fills the screen; card top-left on desktop, top band on phones. */
+:root{--pine:#0f3d2e;--pine2:#165a43;--cran:#c8102e;--gold:#f2c14e;--snow:#fffaf2;--ink:#14231d}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;font:16px/1.5 Nunito,system-ui,sans-serif;color:var(--ink);background:var(--pine)}
+#map{position:fixed;inset:0;z-index:1}
+.card{position:fixed;z-index:500;top:16px;left:16px;width:min(420px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;
+  background:var(--pine);color:var(--snow);border-radius:18px;box-shadow:0 12px 40px rgba(0,0,0,.35);padding:18px 20px 20px;border:3px solid var(--gold)}
+h1{font:700 30px/1.05 'Mountains of Christmas',cursive;margin:0 0 6px;color:var(--gold)}
+.dots{display:flex;gap:8px;margin:4px 0 12px}
+.dot{width:22px;height:22px;border-radius:50%;background:rgba(255,255,255,.18);border:2px solid rgba(255,255,255,.35);position:relative}
+.dot::before{content:"";position:absolute;top:-6px;left:7px;width:4px;height:5px;background:var(--gold);border-radius:1px}
+.dot.done{background:var(--cran);border-color:var(--gold)}
+.dot.now{border-color:var(--gold);box-shadow:0 0 0 3px rgba(242,193,78,.35)}
+.label{font-size:13px;font-weight:800;color:var(--gold);margin:0}
+.clue{font:700 20px/1.35 'Mountains of Christmas',cursive;white-space:pre-line;margin:6px 0 14px;color:var(--snow)}
+form{display:flex;gap:8px}
+input{flex:1;font:16px Nunito,sans-serif;padding:11px 12px;border-radius:10px;border:2px solid transparent;background:var(--snow);color:var(--ink)}
+input:focus{outline:none;border-color:var(--gold)}
+button{font:800 16px Nunito,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:0;cursor:pointer;background:var(--gold);color:var(--ink)}
+button:focus-visible{outline:3px solid var(--snow);outline-offset:2px}
+button.alt{background:transparent;color:var(--snow);border:2px solid rgba(255,255,255,.4)}
+button.go{background:var(--cran);color:#fff;width:100%;margin-top:10px}
+button:disabled{opacity:.45;cursor:default}
+.results{list-style:none;margin:8px 0 0;padding:0;background:var(--snow);border-radius:10px;overflow:hidden}
+.results:empty{display:none}
+.results li button{width:100%;text-align:left;background:none;color:var(--ink);font-weight:400;border-radius:0;border-bottom:1px solid #e6dccb;padding:8px 12px;font-size:15px;line-height:1.3}
+.results li:last-child button{border-bottom:0}
+.results li button:hover,.results li button:focus-visible{background:#f3e6cf;outline:none}
+.row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.msg{margin:10px 0 0;font-weight:700;min-height:1.5em}
+.msg.bad{color:#ffb3b3}.msg.good{color:var(--gold)}
+.tip{font-size:13px;opacity:.75;margin:8px 0 0}
+.hint{background:rgba(255,255,255,.1);border-radius:10px;padding:8px 12px;margin-top:10px;font-size:15px}
+.final .clue{font-size:24px}
+.host{background:var(--cran);color:#fff;font-size:13px;padding:6px 10px;border-radius:8px;margin-top:10px}
+@media(max-width:600px){
+  .card{top:0;left:0;width:100%;border-radius:0 0 18px 18px;border-width:0 0 3px;max-height:62vh;padding:14px 16px 16px}
+  h1{font-size:26px}.clue{font-size:18px;margin-bottom:10px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div id="map" aria-label="World map"></div>
+<section class="card" id="card" aria-live="polite"></section>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+{
+/* ======== SETTINGS: edit these ======== */
+const TITLE = "Christmas Travel Hunt";
+/* What the last screen says. Replace with the real next clue or code. */
+const FINAL_MESSAGE = "You found all six!\nYour next clue is hidden ______.";
+/* Stops are base64-encoded so a peek at the page source won't give away answers.
+   To edit them, ask Claude to re-encode the list. Add ?host to the URL to test. */
+const STOPS_B64 = "W3siY2x1ZSI6ICJGb3VyIG9mIHVzIGZseSB3aGVuIHRoZSBGZWJydWFyeSBzbm93XG5UdXJucyBpbnRvIGNhc3RsZXMgYW5kIGRyYWdvbnMgb24gc2hvdy5cbkZpbmQgdGhlIGNpdHkgd2hvc2UgbmFtZSdzIG9uIGEgY2FuIG9mIGNvbGQgYmVlcixcbldlJ2xsIGJlIHRoZXJlIGluIHNub3cgYm9vdHMgZWFybHkgbmV4dCB5ZWFyLiIsICJsYXQiOiA0My4wNjE4LCAibG5nIjogMTQxLjM1NDUsICJyIjogMzAsICJuYW1lcyI6IFsic2FwcG9ybyJdLCAiaGludCI6ICJMb29rIG5vcnRoIGluIEphcGFuLCBvbiB0aGUgaXNsYW5kIG9mIEhva2thaWRvLiIsICJ5ZXMiOiAiU2FwcG9ybyEgUGFjayB0aGUgc25vdyBib290cy4ifSwgeyJjbHVlIjogIk91ciBmdXR1cmUgZG9jIG5lYXJseSBzaWduZWQgb24gdGhlIGxpbmVcbkF0IHRoZSBydW5uZXItdXAgc2Nob29sLCBhbmQgaXQgd291bGQgaGF2ZSBiZWVuIGZpbmUuXG5UaGUgdG93biBzaGFyZXMgaXRzIG5hbWUgd2l0aCBhIGZsYWcgYmVhcmluZyBhIHRyZWUsXG5CdXQgZmluZCB0aGUgc21hbGwgb25lLCBmYXIgZnJvbSB0aGUgc2VhLiIsICJsYXQiOiA0NC41MzY1LCAibG5nIjogLTEyMi45MDcsICJyIjogMTIsICJuYW1lcyI6IFsibGViYW5vbiwgbGlubiIsICJsZWJhbm9uLCBvcmVnb24iXSwgIm51ZGdlIjogeyJtYXRjaCI6ICJsZWJhbm9uIiwgIm1zZyI6ICJSaWdodCBuYW1lLiBXcm9uZyBMZWJhbm9uLiBUaGluayBQYWNpZmljIE5vcnRod2VzdC4ifSwgImhpbnQiOiAiSXQncyBpbiB0aGUgV2lsbGFtZXR0ZSBWYWxsZXksIGluIHRoZSBVUy4iLCAieWVzIjogIkxlYmFub24sIE9yZWdvbi4gQ2xvc2UgY2FsbCwgRG9jISJ9LCB7ImNsdWUiOiAiV2hlcmUgTmFuIG1lZXRzIHVzIGZvciBjb2ZmZWUgYW5kIGNhdGNoZXMgdXMgdXAsXG5GaW5kIHRoZSBwbGFjZSB0aGF0IHdlIGxvdmUgZm9yIGEgY2hhdCBhbmQgYSBjdXAuIiwgImxhdCI6IDM5LjczMiwgImxuZyI6IC0xMDUuMTk1LCAiciI6IDEuNSwgIm5hbWVzIjogWyJ2ZWxsaWNob3IiXSwgImhpbnQiOiAiQ2xvc2VyIHRvIGhvbWUgdGhhbiB5b3UgdGhpbmsuIFNoZWx2ZXMgb2YgdXNlZCBib29rcyBsaW5lIHRoZSB3YWxscy4iLCAieWVzIjogIlZlbGxpY2hvciEgQ29mZmVlJ3Mgb24gTmFuLiJ9LCB7ImNsdWUiOiAiVGhlIFdpbnRlciBHYW1lcyBvcGVuZWQgb25lIGNvbGQgRmVicnVhcnkgbmlnaHRcbkluIGEgc29jY2VyIHN0YWRpdW0gYmxhemluZyB3aXRoIGxpZ2h0LlxuVHdvIHJpdmFsIGNsdWJzIHNoYXJlIGl0IHRoZSByZXN0IG9mIHRoZSB5ZWFyLFxuRmluZCB0aGUgc3RhbmRzIHdoZXJlIHdlIGNoZWVyZWQgd2hlbiB0aGUgZml2ZSByaW5ncyBhcHBlYXJlZC4iLCAibGF0IjogNDUuNDc4MSwgImxuZyI6IDkuMTI0LCAiciI6IDEuMiwgIm5hbWVzIjogWyJzYW4gc2lybyIsICJnaXVzZXBwZSBtZWF6emEiXSwgImhpbnQiOiAiTWlsYW4ncyBnaWFudCBzdGFkaXVtLiBab29tIGluIG9uIHRoZSBzdGFkaXVtIGl0c2VsZi4iLCAieWVzIjogIlNhbiBTaXJvISBGb3J6YSEifSwgeyJjbHVlIjogIldpdGggaG91cnMgb2YgbGF5b3ZlciBhbmQgcGxlbnR5IHRvIHNwYXJlLFxuVGhyZWUgdHJhdmVsZXJzIGxvdW5nZWQgbGlrZSB0aGV5IGhhZG4ndCBhIGNhcmUuXG5CdXQgbm9ib2R5IG5vdGljZWQgdGhlIGNsb2NrcyBoYWQgbW92ZWQgb24sXG5TbyB0aGV5IHNwcmludGVkIHRvIGJvYXJkIGJlZm9yZSBpdCB3YXMgZ29uZS4iLCAibGF0IjogMjUuNzk1OSwgImxuZyI6IC04MC4yODcsICJyIjogNCwgIm5hbWVzIjogWyJtaWFtaSBpbnRlcm5hdGlvbmFsIl0sICJoaW50IjogIkFuIGFpcnBvcnQgaW4gRmxvcmlkYS4iLCAieWVzIjogIk1pYW1pIGFpcnBvcnQuIFJ1biEifSwgeyJjbHVlIjogIkEgYm9hcmQgb2YgY3VyZWQgbWVhdHMgaW4gYW4gb2NlYW4tc2lkZSBicmVlemUsXG5TaXggb2YgdXMgc25hY2tpbmcgb24gc2F1c2FnZSBhbmQgY2hlZXNlLlxuSW4gd2FydGltZSBjYW1lIHNwaWVzIGFuZCBleGlsZWQga2luZ3MgdG8gaXRzIHNob3JlLFxuQW5kIG9uZSBzcHkncyBuaWdodCBhdCB0aGUgdGFibGVzIGJlY2FtZSBCb25kIGxvcmUuIiwgImxhdCI6IDM4LjcwNTcsICJsbmciOiAtOS4zOTc3LCAiciI6IDQsICJuYW1lcyI6IFsiZXN0b3JpbCJdLCAiaGludCI6ICJBIGJlYWNoIHRvd24gb24gdGhlIGNvYXN0IHdlc3Qgb2YgTGlzYm9uLiIsICJ5ZXMiOiAiRXN0b3JpbCEgUGFzcyB0aGUgY2hlZXNlLiJ9XQ==";
+/* ====================================== */
+
+const KEY = "terraHunt2026";
+const host = new URLSearchParams(location.search).has("host");
+const decode = s => JSON.parse(decodeURIComponent(escape(atob(s))));
+const STOPS = decode(STOPS_B64);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+let step = 0, pick = null, hintShown = false, marker = null, circles = [];
+try { step = Math.min(+localStorage.getItem(KEY) || 0, STOPS.length); } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, step); } catch (e) {} };
+
+const map = L.map("map", { worldCopyJump: true, zoomControl: false }).setView([30, 0], 2);
+L.control.zoom({ position: "bottomright" }).addTo(map);
+L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  maxZoom: 19, attribution: "&copy; OpenStreetMap contributors"
+}).addTo(map);
+
+const pin = L.divIcon({ className: "", iconSize: [30, 40], iconAnchor: [15, 38],
+  html: '<svg width="30" height="40" viewBox="0 0 30 40"><path d="M15 39C15 39 2 23 2 14a13 13 0 0 1 26 0c0 9-13 25-13 25z" fill="#c8102e" stroke="#f2c14e" stroke-width="2.5"/><circle cx="15" cy="14" r="5" fill="#fffaf2"/></svg>' });
+
+function setPick(lat, lng, name) {
+  pick = { lat, lng, name: name || "" };
+  if (marker) marker.setLatLng([lat, lng]); else marker = L.marker([lat, lng], { icon: pin }).addTo(map);
+  const b = document.getElementById("check"); if (b) b.disabled = false;
+  const m = document.getElementById("msg"); if (m) { m.className = "msg"; m.textContent = name ? "Pin dropped at " + name.split(",").slice(0, 2).join(",") : "Pin dropped. Tap Check this spot."; }
+}
+map.on("click", e => { if (step < STOPS.length) setPick(e.latlng.lat, e.latlng.lng, ""); });
+
+function km(a, b) {
+  const R = 6371, r = x => x * Math.PI / 180;
+  const dLat = r(b.lat - a.lat), dLng = r(b.lng - a.lng);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+function render() {
+  const card = document.getElementById("card");
+  const dots = STOPS.map((_, i) => `<span class="dot ${i < step ? "done" : i === step ? "now" : ""}"></span>`).join("");
+  if (step >= STOPS.length) {
+    card.className = "card final";
+    card.innerHTML = `<h1>${esc(TITLE)}</h1><div class="dots">${dots}</div>
+      <p class="clue">${esc(FINAL_MESSAGE)}</p>
+      <div class="row"><button class="alt" id="restart">Play again</button></div>${hostBox()}`;
+    document.getElementById("restart").onclick = () => { step = 0; save(); pick = null; if (marker) { map.removeLayer(marker); marker = null; } map.setView([30, 0], 2); render(); };
+    bindHost(); return;
+  }
+  const s = STOPS[step];
+  hintShown = false;
+  card.className = "card";
+  card.innerHTML = `<h1>${esc(TITLE)}</h1><div class="dots" aria-label="Stop ${step + 1} of ${STOPS.length}">${dots}</div>
+    <p class="label">Stop ${step + 1} of ${STOPS.length}</p>
+    <p class="clue">${esc(s.clue)}</p>
+    <form id="sf"><input id="q" type="search" placeholder="Search a place" autocomplete="off" aria-label="Search a place"><button>Search</button></form>
+    <ul class="results" id="res"></ul>
+    <button class="go" id="check" ${pick ? "" : "disabled"}>Check this spot</button>
+    <p class="msg" id="msg"></p>
+    <div class="row">${s.hint ? '<button class="alt" id="hintBtn">Hint</button>' : ""}</div>
+    <div id="hintBox"></div>
+    <p class="tip">Search, or tap the map to drop a pin.</p>${hostBox()}`;
+  document.getElementById("sf").onsubmit = search;
+  document.getElementById("check").onclick = check;
+  const hb = document.getElementById("hintBtn");
+  if (hb) hb.onclick = () => { document.getElementById("hintBox").innerHTML = `<div class="hint">${esc(s.hint)}</div>`; hb.remove(); };
+  bindHost();
+}
+
+async function search(e) {
+  e.preventDefault();
+  const q = document.getElementById("q").value.trim(), res = document.getElementById("res");
+  if (!q) return;
+  res.innerHTML = '<li><button disabled>Searching…</button></li>';
+  try {
+    const r = await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=6&q=" + encodeURIComponent(q), { headers: { "Accept-Language": "en" } });
+    const data = await r.json();
+    if (!data.length) { res.innerHTML = '<li><button disabled>No places found. Try other words.</button></li>'; return; }
+    res.innerHTML = data.map((d, i) => `<li><button data-i="${i}">${esc(d.display_name)}</button></li>`).join("");
+    res.querySelectorAll("button[data-i]").forEach(b => b.onclick = () => {
+      const d = data[+b.dataset.i], lat = +d.lat, lng = +d.lon;
+      setPick(lat, lng, d.display_name);
+      if (d.boundingbox) { const bb = d.boundingbox.map(Number); map.fitBounds([[bb[0], bb[2]], [bb[1], bb[3]]], { maxZoom: 16 }); }
+      else map.setView([lat, lng], 14);
+      res.innerHTML = "";
+    });
+  } catch (err) {
+    res.innerHTML = '<li><button disabled>Search is not responding. Tap the map to drop a pin instead.</button></li>';
+  }
+}
+
+function check() {
+  if (!pick) return;
+  const s = STOPS[step], msg = document.getElementById("msg");
+  const d = km(pick, s), name = pick.name.toLowerCase();
+  const nameHit = (s.names || []).some(n => name.includes(n.toLowerCase())) && d < Math.max(s.r * 5, 25);
+  if (d <= s.r || nameHit) {
+    msg.className = "msg good"; msg.textContent = s.yes || "You found it!";
+    document.getElementById("check").disabled = true;
+    setTimeout(() => { step++; save(); pick = null; if (marker) { map.removeLayer(marker); marker = null; } map.flyTo([30, 0], 2, { duration: 1.2 }); render(); }, 1800);
+    return;
+  }
+  msg.className = "msg bad";
+  if (s.nudge && name.includes(s.nudge.match)) msg.textContent = s.nudge.msg;
+  else if (d <= s.r * 4) msg.textContent = "So close! Zoom in and try again.";
+  else if (d <= 500) msg.textContent = "Right part of the world. Keep looking.";
+  else msg.textContent = "Not quite. Read the clue again.";
+}
+
+/* ---------- Host tools: add ?host to the URL ---------- */
+function hostBox() {
+  if (!host) return "";
+  return `<div class="host">Host mode. Tap the map to see coordinates. Circles show answer zones.
+    <div class="row"><button class="alt" id="hBack">◀ Back</button><button class="alt" id="hSkip">Skip ▶</button><button class="alt" id="hReset">Reset</button></div>
+    <p id="hXY" style="margin:6px 0 0"></p></div>`;
+}
+function bindHost() {
+  if (!host) return;
+  document.getElementById("hBack").onclick = () => { step = Math.max(0, step - 1); save(); render(); };
+  document.getElementById("hSkip").onclick = () => { step = Math.min(STOPS.length, step + 1); save(); render(); };
+  document.getElementById("hReset").onclick = () => { step = 0; save(); render(); };
+}
+if (host) {
+  STOPS.forEach((s, i) => circles.push(L.circle([s.lat, s.lng], { radius: s.r * 1000, color: "#c8102e" }).addTo(map).bindTooltip("Stop " + (i + 1))));
+  map.on("click", e => { const p = document.getElementById("hXY"); if (p) p.textContent = e.latlng.lat.toFixed(5) + ", " + e.latlng.lng.toFixed(5); });
+}
+
+render();
+}
+</script>
+</body>
+</html>

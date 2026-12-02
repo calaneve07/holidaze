@@ -222,6 +222,7 @@ textarea{min-height:200px;resize:vertical}
       <p class="note" id="scImportNote"></p>
       <div class="grid">
         <div><label for="scScale">Placement points</label><select id="scScale"><option value="count">1st gets one point per team, down to 1 (7-6-5-4-3-2-1 with 7 teams)</option><option value="321">3-2-1, everyone else 0</option></select></div>
+        <div><label for="scDbl">Holiday Roll-off points</label><select id="scDbl"><option value="1">Normal</option><option value="2">Double (2x): the finale counts twice</option></select></div>
         <div><label>&nbsp;</label><button class="b" id="scReset">Reset the whole scoreboard</button></div>
       </div>
       <p class="note">Tap teams in finish order. Turn on "ties" before tapping a team that tied the one before it. Team names come from the Tinsel Talk settings. Scores stay in this browser.</p>
@@ -749,6 +750,7 @@ let SC = null;
 try { SC = JSON.parse(localStorage.getItem(SKEY)); } catch (e) {}
 if (!SC || typeof SC !== "object") SC = {};
 SC.scale = SC.scale === "321" ? "321" : "count";
+SC.dbl = SC.dbl === 2 ? 2 : 1;
 SC.places = SC.places || {}; SC.hist = SC.hist || {};
 SC.cur = ROUNDS.some(r => r.id === SC.cur) ? SC.cur : ROUNDS[0].id;
 SC.tie = false;
@@ -761,15 +763,15 @@ function scFix() {
     SC.hist[r.id] = (Array.isArray(SC.hist[r.id]) ? SC.hist[r.id] : []).filter(i => i < n && SC.places[r.id][i] != null);
   });
 }
-function scSave() { try { localStorage.setItem(SKEY, JSON.stringify({ scale: SC.scale, places: SC.places, hist: SC.hist, cur: SC.cur })); } catch (e) {} }
-function scPts(p) { if (p == null) return null; return SC.scale === "321" ? Math.max(0, 4 - p) : Math.max(0, S.teams.length + 1 - p); }
+function scSave() { try { localStorage.setItem(SKEY, JSON.stringify({ scale: SC.scale, dbl: SC.dbl, places: SC.places, hist: SC.hist, cur: SC.cur })); } catch (e) {} }
+function scPts(p, rid) { if (p == null) return null; const b = SC.scale === "321" ? Math.max(0, 4 - p) : Math.max(0, S.teams.length + 1 - p); return rid === "rolloff" ? b * SC.dbl : b; }
 function rankBy(rows, key, desc) {
   rows.sort((a, b) => (desc ? b[key] - a[key] : a[key] - b[key]) || a.i - b.i);
   rows.forEach((r, k) => { r.rank = k && rows[k - 1][key] === r[key] ? rows[k - 1].rank : k + 1; });
   return rows;
 }
 function scStand(skip) {
-  return rankBy(S.teams.map((n, i) => ({ i, n, t: ROUNDS.reduce((a, r) => a + (r.id === skip ? 0 : scPts(SC.places[r.id][i]) || 0), 0) })), "t", true);
+  return rankBy(S.teams.map((n, i) => ({ i, n, t: ROUNDS.reduce((a, r) => a + (r.id === skip ? 0 : scPts(SC.places[r.id][i], r.id) || 0), 0) })), "t", true);
 }
 function bonusRolls(rank, n) { return rank <= 2 ? 0 : rank > n - 2 ? 2 : 1; }
 function scImportData(r) {
@@ -794,12 +796,12 @@ function scImportData(r) {
 function scRender() {
   scFix();
   const n = S.teams.length, rows = scStand(), any = rows.some(r => r.t > 0);
-  $("scHead").innerHTML = `<tr><th class="rk">Place</th><th>Team</th>${ROUNDS.map(r => `<th class="n${r.fin ? " fin" : ""}">${esc(r.short)}</th>`).join("")}<th class="n">Total</th></tr>`;
-  $("scBody").innerHTML = rows.map(r => `<tr class="${any && r.rank === 1 ? "lead" : ""}"><td class="rk">${any ? ordinal(r.rank) : "–"}</td><td><span class="tcell">${BADGE(r.i, 30)}${esc(r.n)}</span></td>${ROUNDS.map(rd => { const p = SC.places[rd.id][r.i]; return `<td class="n${rd.fin ? " fin" : ""}">${p == null ? "–" : scPts(p) + `<small>${ordinal(p)}</small>`}</td>`; }).join("")}<td class="n tot">${r.t}</td></tr>`).join("");
+  $("scHead").innerHTML = `<tr><th class="rk">Place</th><th>Team</th>${ROUNDS.map(r => `<th class="n${r.fin ? " fin" : ""}">${esc(r.short)}${r.fin && SC.dbl === 2 ? " ×2" : ""}</th>`).join("")}<th class="n">Total</th></tr>`;
+  $("scBody").innerHTML = rows.map(r => `<tr class="${any && r.rank === 1 ? "lead" : ""}"><td class="rk">${any ? ordinal(r.rank) : "–"}</td><td><span class="tcell">${BADGE(r.i, 30)}${esc(r.n)}</span></td>${ROUNDS.map(rd => { const p = SC.places[rd.id][r.i]; return `<td class="n${rd.fin ? " fin" : ""}">${p == null ? "–" : scPts(p, rd.id) + `<small>${ordinal(p)}</small>`}</td>`; }).join("")}<td class="n tot">${r.t}</td></tr>`).join("");
   const top = rows.filter(r => r.rank === 1);
   $("scLead").textContent = !any ? "No results yet" : top.length > 1 ? "Tied for 1st: " + top.map(r => r.n).join(" and ") + " (" + top[0].t + ")" : top[0].n + " leads with " + top[0].t;
   const done = ROUNDS.filter(r => SC.places[r.id].every(p => p != null)).length;
-  $("scNote").textContent = done + " of " + ROUNDS.length + " rounds complete. Points per round: " + (SC.scale === "321" ? "3, 2, 1, then 0." : S.teams.map((_, k) => n - k).join("-") + ".");
+  $("scNote").textContent = done + " of " + ROUNDS.length + " rounds complete. Points per round: " + (SC.scale === "321" ? "3, 2, 1, then 0." : S.teams.map((_, k) => n - k).join("-") + ".") + (SC.dbl === 2 ? " Holiday Roll-off counts double." : "");
   const pre = scStand("rolloff");
   $("scRoll").innerHTML = `<h2>Holiday Roll-off: rolls per team</h2><p class="note" style="margin:0 0 8px">Based on standings before the finale. Roll in this order. Bonus rolls: top 2 get none, last two get +2, everyone else +1.</p><div class="chips">${pre.map(r => { const b = bonusRolls(r.rank, n); return `<span class="chip">${BADGE(r.i, 22)}${esc(r.n)}: <b>${6 + b} rolls</b>${b ? " (+" + b + ")" : ""}</span>`; }).join("")}</div>`;
   $("scRounds").innerHTML = ROUNDS.map(r => { const full = SC.places[r.id].every(p => p != null); return `<button class="b${r.id === SC.cur ? " pri" : ""}" data-r="${r.id}">${full ? "✓ " : ""}${esc(r.name)}</button>`; }).join("");
@@ -808,7 +810,7 @@ function scRender() {
   const nextPlace = SC.tie && hist.length ? pl[hist[hist.length - 1]] : hist.length + 1;
   $("scPrompt").innerHTML = left.length ? `<b>${esc(rd.name)}:</b> tap the team in <b>${ordinal(nextPlace)}</b> place.` : `<b>${esc(rd.name)}</b> is complete.`;
   $("scTeams").innerHTML = left.map(i => `<button class="b tbtn" data-t="${i}">${BADGE(i, 24)}${esc(S.teams[i])}</button>`).join("");
-  $("scOrder").innerHTML = hist.map(i => `<li value="${pl[i]}">${esc(S.teams[i])} <span>${scPts(pl[i])} pts</span></li>`).join("");
+  $("scOrder").innerHTML = hist.map(i => `<li value="${pl[i]}">${esc(S.teams[i])} <span>${scPts(pl[i], rd.id)} pts</span></li>`).join("");
   $("scTie").textContent = "Next tap ties the last one: " + (SC.tie ? "on" : "off");
   $("scTie").classList.toggle("on", SC.tie);
   const imp = rd.imp ? scImportData(rd) : null;
@@ -817,6 +819,7 @@ function scRender() {
   $("scImport").textContent = rd.imp === "hotline" ? "Import from the Hotline tab" : "Import from Tinsel Talk games";
   $("scImportNote").textContent = rd.imp ? (imp ? imp.note : rd.imp === "hotline" ? "No Hotline results saved yet." : "No all-teams games saved yet. Play Tinsel Talk in All-teams mode and each finished game is saved here.") : "";
   $("scScale").value = SC.scale;
+  $("scDbl").value = String(SC.dbl);
   $("scClear").textContent = "Clear this round"; $("scReset").textContent = "Reset the whole scoreboard";
 }
 $("scRounds").addEventListener("click", e => { const b = e.target.closest("[data-r]"); if (!b) return; SC.cur = b.dataset.r; SC.tie = false; scSave(); scRender(); });
@@ -846,6 +849,7 @@ $("scReset").addEventListener("click", () => {
   scResetArm = 0; SC.places = {}; SC.hist = {}; SC.cur = ROUNDS[0].id; SC.tie = false; scSave(); scRender();
 });
 $("scScale").addEventListener("change", () => { SC.scale = $("scScale").value === "321" ? "321" : "count"; scSave(); scRender(); });
+$("scDbl").addEventListener("change", () => { SC.dbl = $("scDbl").value === "2" ? 2 : 1; scSave(); scRender(); });
 scRender();
 
 // ---------- Challenges: rules cards and round tools ----------

@@ -221,7 +221,7 @@ textarea{min-height:200px;resize:vertical}
       </div>
       <p class="note" id="scImportNote"></p>
       <div class="grid">
-        <div><label for="scScale">Placement points</label><select id="scScale"><option value="count">1st gets one point per team, down to 1 (6-5-4-3-2-1 with 6 teams)</option><option value="321">3-2-1, everyone else 0</option></select></div>
+        <div><label for="scScale">Placement points</label><select id="scScale"><option value="count">1st gets one point per team, down to 1 (7-6-5-4-3-2-1 with 7 teams)</option><option value="321">3-2-1, everyone else 0</option></select></div>
         <div><label>&nbsp;</label><button class="b" id="scReset">Reset the whole scoreboard</button></div>
       </div>
       <p class="note">Tap teams in finish order. Turn on "ties" before tapping a team that tied the one before it. Team names come from the Tinsel Talk settings. Scores stay in this browser.</p>
@@ -306,7 +306,7 @@ textarea{min-height:200px;resize:vertical}
 {
 const $ = id => document.getElementById(id);
 const DEF = {
-  teams: ["Team 1","Team 2","Team 3","Team 4","Team 5","Team 6"],
+  teams: ["Team 1","Team 2","Team 3","Team 4","Team 5","Team 6","Team 7"],
   cats: ["Things that are red","Things in a stocking","Things that are cold","Things in a kitchen at Christmas","Words that rhyme with snow","Things that sparkle","Things you can wrap","Things at a holiday party","Things that are green","Things you'd pack for a ski trip","Things that jingle, ring, or beep","Sweet things to eat","Things with wheels","Things you hang on a wall","Things in a toolbox"],
   secs: 30, pen: 5, keys: ["1","3"], mode: "duel", rank: "wins", gstart: 0
 };
@@ -801,7 +801,7 @@ function scRender() {
   const done = ROUNDS.filter(r => SC.places[r.id].every(p => p != null)).length;
   $("scNote").textContent = done + " of " + ROUNDS.length + " rounds complete. Points per round: " + (SC.scale === "321" ? "3, 2, 1, then 0." : S.teams.map((_, k) => n - k).join("-") + ".");
   const pre = scStand("rolloff");
-  $("scRoll").innerHTML = `<h2>Holiday Roll-off: rolls per team</h2><p class="note" style="margin:0 0 8px">Based on standings before the finale. Roll in this order. Bonus rolls: 3rd and 4th get +1, last two get +2.</p><div class="chips">${pre.map(r => { const b = bonusRolls(r.rank, n); return `<span class="chip">${BADGE(r.i, 22)}${esc(r.n)}: <b>${6 + b} rolls</b>${b ? " (+" + b + ")" : ""}</span>`; }).join("")}</div>`;
+  $("scRoll").innerHTML = `<h2>Holiday Roll-off: rolls per team</h2><p class="note" style="margin:0 0 8px">Based on standings before the finale. Roll in this order. Bonus rolls: top 2 get none, last two get +2, everyone else +1.</p><div class="chips">${pre.map(r => { const b = bonusRolls(r.rank, n); return `<span class="chip">${BADGE(r.i, 22)}${esc(r.n)}: <b>${6 + b} rolls</b>${b ? " (+" + b + ")" : ""}</span>`; }).join("")}</div>`;
   $("scRounds").innerHTML = ROUNDS.map(r => { const full = SC.places[r.id].every(p => p != null); return `<button class="b${r.id === SC.cur ? " pri" : ""}" data-r="${r.id}">${full ? "✓ " : ""}${esc(r.name)}</button>`; }).join("");
   const rd = ROUNDS.find(r => r.id === SC.cur), pl = SC.places[rd.id], hist = SC.hist[rd.id];
   const left = S.teams.map((nm, i) => i).filter(i => pl[i] == null);
@@ -856,18 +856,19 @@ const RULES = {
     "When the music stops, rush in and drop your hoop over the cone.",
     "<b>Top hoop is out.</b> Drop your hoop on the way and you're out too.",
     "Play until one pair is left. 2 games, placements added together."] },
-  hoho: { sub: "Round 2 · Cornhole with faces · 2 rounds", tool: "raw", items: [
-    "Partners alternate throws, 1 bag per player per round. Reverse the order in round 2.",
-    "<b>Hole = +3</b> for the throwing team, even if it gets knocked in later.",
-    "<b>Your own face = +1.</b> A rival's face = <b>they lose 1</b>.",
-    "Touching any part of a photo counts. Touching two faces scores both.",
-    "Score after every throw. Most points wins."] },
+  hoho: { sub: "Round 2 · Cornhole on 2 boards · 2 rounds", tool: "raw", items: [
+    "Two boards side by side. Throw from 15 ft at <b>either board</b>. Pick again every throw.",
+    "Each team draws a spot 1–7. Partner A's face goes on the left board, partner B's on the right.",
+    "<b>Round 1:</b> partner A throws in team order 1→7, then partner B throws 7→1. <b>Round 2:</b> same snake, ordered by score. Leader first, last place throws last.",
+    "Count both boards <b>after all 14 bags</b>, then clear them. Each bag scores where it ends up.",
+    "<b>Hole = +3</b> for the bag's team. <b>Own face = +1.</b> On a rival's face, <b>that rival loses 1</b>.",
+    "A bag must touch the photo. Touching two faces scores both. A bag resting only on other bags scores 0. In the gap between boards = off."] },
   hotline: { sub: "Round 3 · Phones · Everyone at once", tool: "hotline", items: [
     "Each partner gets a <b>different person outside the party</b> to send a photo.",
     "The photo: something on their head, holding a sign with your team name and \"Holidaze Craze 2026.\"",
     "Send it from your phone. Photos pop up on the TV.",
     "Your team finishes when <b>both</b> photos are in. Finish order sets the places."] },
-  beard: { sub: "Round 4 · 3 teams at a time · 4 heats", tool: "heats", items: [
+  beard: { sub: "Round 4 · 3 or 4 teams at a time · 4 heats", tool: "heats", items: [
     "Wearer: shower cap \"hair\" and a shaving cream beard. A paper plate beard is fine.",
     "Tosser: <b>50 marshmallows, one at a time</b>, from behind the line. 60 seconds.",
     "Partners swap roles for the second turn.",
@@ -882,7 +883,7 @@ const RULES = {
   rolloff: { sub: "Finale · Ping pong table", tool: "rolls", items: [
     "Roll a ping pong ball down the table into the cups at the far end.",
     "Cups score <b>5, 3, or 2</b>. Gift-bow cups score <b>1 and win a prize</b>. Off the side scores 0.",
-    "Trailing teams get <b>bonus rolls</b>: 3rd and 4th get +1, the last two get +2.",
+    "Trailing teams get <b>bonus rolls</b>: the top 2 get none, the last two get +2, everyone else gets +1.",
     "Leaders roll first. Most points wins the round."] }
 };
 const CKEY = "hzCh";
@@ -986,6 +987,14 @@ function rawPlaces(id) {
   const pl = S.teams.map(() => null); rows.forEach(r => { pl[r.i] = r.rank; });
   return { pl, order: rows.map(r => r.i) };
 }
+function hohoOrder() {
+  const R = CH.raw, o = S.teams.map((_, i) => i).sort((a, b) => R.hoho[b] - R.hoho[a] || a - b);
+  const nm = i => `${BADGE(i, 20)} ${esc(S.teams[i])}`;
+  const chips = arr => arr.map(i => `<span class="chip">${nm(i)}</span>`).join("");
+  const r1 = S.teams.map((_, i) => i);
+  return `<p class="sub" style="margin:12px 0 4px">Round 1 throw order: partner A left to right, then partner B right to left</p><div class="chips">${chips(r1)}</div>
+    <p class="sub" style="margin:12px 0 4px">Round 2 throw order (after the round 1 count): partner A left to right, then partner B right to left</p><div class="chips">${chips(o)}</div>`;
+}
 function rawHTML(id) {
   rawFix();
   const R = CH.raw, n = S.teams.length, P = rawPlaces(id).pl, any = S.teams.some((_, i) => rawHas(id, i));
@@ -1007,7 +1016,7 @@ function rawHTML(id) {
     <div style="overflow-x:auto"><table class="rawt"><thead>${head}</thead><tbody>${rows}</tbody></table></div>
     <div class="bar"><button class="b pri" data-act="save">Save places to the Scoreboard</button>${id === "hoho" ? `<button class="b" data-act="hu"${R.hohoU.length ? "" : " disabled"}>Undo last tap</button>` : ""}<button class="b" data-act="clr">Clear these scores</button></div>
     <p class="okmsg" aria-live="polite">${esc(CH.msg)}</p>
-    <p class="note">${id === "hoho" ? "+3 for a hole, +1 for your own face. When a bag lands on a rival's face, tap −1 on that rival. " : id === "rolloff" ? "1🎁 is a prize cup. Bonus rolls come from the Scoreboard standings before the finale. " : ""}Highest score places 1st. Ties share a place. Saving replaces this round's places on the Scoreboard.</p></div>`;
+    ${id === "hoho" ? hohoOrder() : ""}<p class="note">${id === "hoho" ? "Count both boards at the end of each round. For each bag: +3 (hole) or +1 (own face) goes to the bag's team. A bag on a rival's face: tap −1 on that rival. " : id === "rolloff" ? "1🎁 is a prize cup. Bonus rolls come from the Scoreboard standings before the finale. " : ""}Highest score places 1st. Ties share a place. Saving replaces this round's places on the Scoreboard.</p></div>`;
 }
 let rawClrArm = 0;
 function chRender() {

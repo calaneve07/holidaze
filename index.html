@@ -1172,6 +1172,7 @@ $("teams").addEventListener("change", () => { setTimeout(renderPhones, 0);
   S.teams = names; fixArrays();
   if (changed) { S.order = names.map((_, i) => i); S.gstart = 0; S.games = []; undoSnap = null; }
   save(); newMatch();
+  [hRender, scRender, chRender].forEach(f => { try { f(); } catch (e) {} });
 });
 $("cats").addEventListener("change", () => {
   const c = $("cats").value.split("\n").map(x => x.trim()).filter(Boolean);

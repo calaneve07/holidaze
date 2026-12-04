@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0f3b2e">
+<meta name="robots" content="noindex">
+<title>Then and Now</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* Christmas hunt photo station. Shows each original photo, takes the new one from the
+   phone's camera or photo library, and shows them side by side (full screen for the TV).
+   The new photos are kept in this browser only (IndexedDB), never uploaded. */
+:root{--bg:#0f3b2e;--face:rgba(255,255,255,.1);--ink:#f6fbf8;--dim:#cfe3db;--gold:#f2c14e;--line:rgba(255,255,255,.22)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:17px/1.45 Rubik,system-ui,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:max(18px,env(safe-area-inset-top)) 16px 40px}
+h1{font:400 28px/1.1 'Archivo Black',sans-serif;margin:6px 0 4px}
+.sub{color:var(--dim);margin:0 0 16px}
+.tabs{display:flex;gap:8px;margin:0 0 14px}
+.tabs button{flex:1;min-height:46px;border-radius:14px;border:1px solid var(--line);background:transparent;color:var(--ink);font:500 16px Rubik,sans-serif}
+.tabs button.on{background:var(--gold);color:#1d1500;border-color:var(--gold);font-weight:700}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.slot{background:var(--face);border-radius:16px;padding:10px;display:flex;flex-direction:column;align-items:center;min-height:200px}
+.slot .lbl{font:400 18px/1 'Archivo Black',sans-serif;letter-spacing:.04em;margin:4px 0 8px;color:var(--gold)}
+.slot img{max-width:100%;max-height:62vh;border-radius:10px;display:block}
+.empty{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--dim);padding:20px;border:2px dashed var(--line);border-radius:10px;width:100%}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.actions button,.actions label{flex:1 1 160px;min-height:48px;border-radius:14px;border:0;background:#fff;color:#0f3b2e;font:700 16px Rubik,sans-serif;display:flex;align-items:center;justify-content:center;cursor:pointer;text-align:center;padding:0 10px}
+.actions .ghost{background:transparent;color:var(--ink);border:1px solid var(--line);font-weight:500}
+input[type=file]{display:none}
+.note{color:var(--dim);font-size:15px;margin-top:12px}
+/* full screen for the TV */
+body.big main{max-width:none;padding:12px}
+body.big h1,body.big .sub,body.big .tabs,body.big .actions,body.big .note{display:none}
+body.big .slot img{max-height:86vh}
+body.big .exit{display:block}
+.exit{display:none;position:fixed;top:10px;right:12px;min-height:40px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:rgba(0,0,0,.35);color:#fff;font:500 15px Rubik,sans-serif}
+@media (max-width:560px){.slot img{max-height:42vh}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Then and Now</h1>
+  <p class="sub">Recreate both photos. Match who sits where, hand placement and expressions.</p>
+  <div class="tabs" id="tabs"></div>
+  <div class="pair">
+    <div class="slot"><div class="lbl">THEN</div><img id="then" alt="Original photo"></div>
+    <div class="slot"><div class="lbl">NOW</div><div id="nowBox" class="empty">Take the new photo, then tap “Add the new photo.”</div></div>
+  </div>
+  <div class="actions">
+    <label for="pick">Add the new photo</label>
+    <input id="pick" type="file" accept="image/*">
+    <button id="big" class="ghost">Full screen for the TV</button>
+    <button id="save" class="ghost">Save side by side</button>
+    <button id="clear" class="ghost">Remove new photo</button>
+  </div>
+  <p class="note" id="note">New photos stay on this device. They aren't uploaded anywhere.</p>
+</main>
+<button class="exit" id="exit">Close</button>
+<script>
+/* EDIT THIS: the original photos (files in the then/ folder). */
+const PHOTOS = [
+  {name: "Photo 1: The couch hug", file: "then/photo1.jpg"},
+  {name: "Photo 2: The hip hold", file: "then/photo2.jpg"}
+];
+
+const $ = s => document.querySelector(s);
+let cur = 0, urls = {};
+
+/* Tiny IndexedDB store for the new photos (keyed by photo number). */
+const db = new Promise(res => {
+  try {
+    const r = indexedDB.open("thenNow", 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("now");
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => res(null);
+  } catch (e) { res(null); }
+});
+async function dbDo(mode, fn) {
+  const d = await db; if (!d) return null;
+  return new Promise(res => {
+    const tx = d.transaction("now", mode), st = tx.objectStore("now"), q = fn(st);
+    q.onsuccess = () => res(q.result); q.onerror = () => res(null);
+  });
+}
+const getNow = i => dbDo("readonly", st => st.get(i));
+const putNow = (i, blob) => dbDo("readwrite", st => st.put(blob, i));
+const delNow = i => dbDo("readwrite", st => st.delete(i));
+
+function tabs() {
+  $("#tabs").innerHTML = PHOTOS.map((p, i) =>
+    '<button class="' + (i === cur ? "on" : "") + '" data-i="' + i + '">' + p.name.split(":")[0] + '</button>').join("");
+  document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => { cur = +b.dataset.i; show(); });
+}
+
+async function show() {
+  tabs();
+  $("#then").src = PHOTOS[cur].file;
+  $("#then").alt = PHOTOS[cur].name;
+  const blob = await getNow(cur);
+  const box = $("#nowBox");
+  if (blob) {
+    if (urls[cur]) URL.revokeObjectURL(urls[cur]);
+    urls[cur] = URL.createObjectURL(blob);
+    box.className = ""; box.innerHTML = '<img id="now" alt="New photo" src="' + urls[cur] + '">';
+  } else {
+    box.className = "empty"; box.textContent = "Take the new photo, then tap “Add the new photo.”";
+  }
+}
+
+$("#pick").onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  await putNow(cur, f);
+  e.target.value = "";
+  show();
+};
+$("#clear").onclick = async () => { await delNow(cur); show(); };
+$("#big").onclick = () => {
+  document.body.classList.add("big");
+  const el = document.documentElement;
+  if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+};
+function exitBig() {
+  document.body.classList.remove("big");
+  if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+}
+$("#exit").onclick = exitBig;
+document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) document.body.classList.remove("big"); });
+
+const load = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+
+$("#save").onclick = async () => {
+  const blob = await getNow(cur);
+  if (!blob) { $("#note").textContent = "Add the new photo first."; return; }
+  const a = await load(PHOTOS[cur].file), b = await load(urls[cur]);
+  const H = 1200, pad = 40, top = 110;
+  const wa = a.naturalWidth * H / a.naturalHeight, wb = b.naturalWidth * H / b.naturalHeight;
+  const c = document.createElement("canvas");
+  c.width = Math.round(wa + wb + pad * 3); c.height = H + top + pad;
+  const g = c.getContext("2d");
+  g.fillStyle = "#0f3b2e"; g.fillRect(0, 0, c.width, c.height);
+  g.drawImage(a, pad, top, wa, H);
+  g.drawImage(b, pad * 2 + wa, top, wb, H);
+  g.fillStyle = "#f2c14e"; g.font = "bold 64px Rubik, sans-serif"; g.textAlign = "center";
+  g.fillText("THEN", pad + wa / 2, 80);
+  g.fillText("NOW", pad * 2 + wa + wb / 2, 80);
+  c.toBlob(out => {
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(out);
+    link.download = "Then and now " + (cur + 1) + ".jpg";
+    document.body.appendChild(link); link.click(); link.remove();
+    $("#note").textContent = "Saved. Check your downloads.";
+  }, "image/jpeg", 0.9);
+};
+
+show();
+</script>
+</body>
+</html>

@@ -28,3 +28,8 @@ the laptop keep working as a backup.
   Raw score entry: Ho Ho Hole (+3, +1, −1 taps or type a total, counted at the end of each round, with round 1 and round 2 snake throw orders), Santa's Beard (marshmallows per partner turn),
   Holiday Roll-off (tap 5, 3, 2, 1 prize cup, or Miss per roll, capped at each team's allowed rolls). "Save places
   to the Scoreboard" ranks by score (ties share a place). Settings and raw scores saved in localStorage key `hzCh`.
+
+## Christmas hunt pages
+- then.html: Then and Now photo station. Shows each original (then/photo1.jpg, then/photo2.jpg), adds the new
+  photo from the phone's camera or library, shows them side by side (full screen for the TV), and saves the pair
+  as one image. New photos stay in that browser (IndexedDB key `thenNow`); they are not uploaded.

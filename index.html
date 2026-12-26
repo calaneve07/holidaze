@@ -260,7 +260,6 @@ textarea{min-height:200px;resize:vertical}
     <details id="scEntry" open>
       <summary>Enter results</summary>
       <div class="bar" id="scRounds"></div>
-      <div id="scGames"></div>
       <p id="scPrompt" style="margin:4px 0"></p>
       <div class="bar" id="scTeams"></div>
       <ol class="scorder" id="scOrder"></ol>
@@ -843,39 +842,61 @@ function conePlaces(g) {
   return pl;
 }
 const coneDone = g => conePlaces(g).every(p => p != null);
-function coneSet(rows) {
-  rows.sort((a, b) => a.sum - b.sum || a.g2 - b.g2 || a.i - b.i);
+function coneResult(one) {
+  const a = conePlaces(0), b = one ? null : conePlaces(1);
+  const rows = S.teams.map((_, i) => ({ i, sum: a[i] + (b ? b[i] : 0), g2: b ? b[i] : 0 })).sort((x, y) => x.sum - y.sum || x.g2 - y.g2 || x.i - y.i);
   const pl = S.teams.map(() => null);
   rows.forEach((x, k) => { const u = rows[k - 1]; x.rank = u && u.sum === x.sum && u.g2 === x.g2 ? u.rank : k + 1; pl[x.i] = x.rank; });
-  SC.places.cone = pl; SC.hist.cone = rows.map(x => x.i);
+  return { pl, order: rows.map(x => x.i) };
 }
-function coneApply() {
-  if (coneDone(0) && coneDone(1)) { const a = conePlaces(0), b = conePlaces(1); coneSet(S.teams.map((_, i) => ({ i, sum: a[i] + b[i], g2: b[i] }))); }
-  else { SC.places.cone = S.teams.map(() => null); SC.hist.cone = []; }
+let coneTie = false;
+// Deck the Cone entry, shown under the music tool on the Challenges tab.
+function coneHTML() {
+  scFix();
+  const g = SC.coneG, a = conePlaces(0), b = conePlaces(1), cur = g ? b : a, d0 = coneDone(0), d1 = coneDone(1), both = d0 && d1;
+  const res = both ? coneResult() : null, same = d => SC.places.cone.every((p, i) => p === d.pl[i]);
+  const oneSaved = d0 && !SC.cone[1].length && same(coneResult(true));
+  const left = S.teams.map((_, i) => i).filter(i => cur[i] == null), pl = res ? res.pl : oneSaved ? SC.places.cone : null;
+  const prompt = left.length ? `<b>Game ${g + 1}:</b> tap each team <b>as it goes out</b>. ${coneTie && SC.cone[g].length ? "Next tap ties the last team out." : `Next one out is <b>${ordinal(left.length)}</b>.`}`
+    : both ? "<b>Both games are done.</b> Lowest total is 1st. The better game 2 finish breaks ties." : `<b>Game ${g + 1} is done.</b> Now enter Game ${g ? 1 : 2}.`;
+  const status = CH.msg || (both ? (same(res) ? "These places are on the Scoreboard." : "Not on the Scoreboard yet. Press Save.") : "");
+  const rows = S.teams.map((t, i) => ({ t, i })); if (pl) rows.sort((x, y) => pl[x.i] - pl[y.i] || x.i - y.i);
+  return `<div class="tool" id="cone"><p class="sub" style="margin:0">Who's out?</p>
+    <div class="bar">${[0, 1].map(k => `<button class="b${k === g ? " on" : ""}" data-cone="g${k}">${(k ? d1 : d0) ? "✓ " : ""}Game ${k + 1}</button>`).join("")}</div>
+    <p id="conePrompt" style="margin:4px 0;font-size:18px">${prompt}</p>
+    <div class="bar" id="coneTeams">${left.map(i => `<button class="b tbtn" data-cone="t" data-i="${i}">${BADGE(i, 24)}${esc(S.teams[i])}</button>`).join("")}</div>
+    <div class="bar"><button class="b${coneTie ? " on" : ""}" data-cone="tie">Next tap ties the last one: ${coneTie ? "on" : "off"}</button><button class="b" data-cone="undo"${SC.cone[0].length || SC.cone[1].length ? "" : " disabled"}>Undo last tap</button></div>
+    <div style="overflow-x:auto"><table class="rawt"><thead><tr><th>Team</th><th class="n">Game 1</th><th class="n">Game 2</th><th class="n">Total</th><th class="n">Place</th></tr></thead><tbody id="coneBody">${rows.map(({ t, i }) => `<tr><td><span class="tcell">${BADGE(i, 28)}${esc(t)}</span></td><td class="n">${a[i] == null ? "–" : ordinal(a[i])}</td><td class="n">${b[i] == null ? "–" : ordinal(b[i])}</td><td class="n">${a[i] == null || b[i] == null ? "–" : a[i] + b[i]}</td><td class="n"><b>${pl ? ordinal(pl[i]) : "–"}</b></td></tr>`).join("")}</tbody></table></div>
+    <div class="bar"><button class="b pri" data-cone="save"${both ? "" : " disabled"}>Save places to the Scoreboard</button>${d0 && !SC.cone[1].length ? `<button class="b" data-cone="one">Only playing one game: save Game 1</button>` : ""}<button class="b" data-cone="clr">Clear these scores</button></div>
+    <p class="okmsg" id="coneMsg" aria-live="polite">${esc(status)}</p>
+    <p class="note">First team out gets last place, and the last team left gets 1st without a tap. If two teams go out together, tap one, turn on "ties," then tap the other. Saving replaces this round's places on the Scoreboard.</p></div>`;
 }
-function coneRender() {
-  const g = SC.coneG, a = conePlaces(0), b = conePlaces(1), cur = g ? b : a, n = S.teams.length;
-  const full = SC.places.cone.every(p => p != null), d0 = coneDone(0), d1 = coneDone(1);
-  $("scGames").innerHTML = `<div class="bar" style="margin:6px 0 10px">${[0, 1].map(k => `<button class="b${k === g ? " on" : ""}" data-g="${k}">${(k ? d1 : d0) ? "✓ " : ""}Game ${k + 1}</button>`).join("")}${d0 && !SC.cone[1].length && !full ? `<button class="b" data-one="1">Only playing one game: use Game 1</button>` : ""}</div>` +
-    `<div class="sctable" style="background:rgba(0,0,0,.18);margin-bottom:10px"><table style="min-width:0"><thead><tr><th>Team</th><th class="n">Game 1</th><th class="n">Game 2</th><th class="n">Total</th><th class="n">Place</th></tr></thead><tbody>${S.teams.map((t, i) => ({ t, i })).sort((x, y) => full ? SC.places.cone[x.i] - SC.places.cone[y.i] || x.i - y.i : 0).map(({ t, i }) => `<tr><td><span class="tcell">${BADGE(i, 24)}${esc(t)}</span></td><td class="n">${a[i] == null ? "–" : ordinal(a[i])}</td><td class="n">${b[i] == null ? "–" : ordinal(b[i])}</td><td class="n">${a[i] == null || b[i] == null ? "–" : a[i] + b[i]}</td><td class="n"><b>${full ? ordinal(SC.places.cone[i]) : "–"}</b></td></tr>`).join("")}</tbody></table></div>`;
-  const left = S.teams.map((_, i) => i).filter(i => cur[i] == null);
-  $("scPrompt").innerHTML = full && !d1 ? `<b>Deck the Cone</b> is complete, using Game 1 only. To add Game 2, tap teams as they go out.` : left.length ? `<b>Game ${g + 1}:</b> tap each team <b>as it goes out</b>. ${SC.tie && SC.cone[g].length ? "Next tap ties the last team out." : `Next one out is <b>${ordinal(left.length)}</b>.`}`
-    : full ? `<b>Deck the Cone</b> is complete. Lowest total is 1st. The better game 2 finish breaks ties.` : `<b>Game ${g + 1} is done.</b> Now enter Game ${g ? 1 : 2}.`;
-  $("scTeams").innerHTML = left.map(i => `<button class="b tbtn" data-t="${i}">${BADGE(i, 24)}${esc(S.teams[i])}</button>`).join("");
-  $("scOrder").innerHTML = "";
-}
-function coneTap(i) {
-  const g = SC.coneG, q = SC.cone[g]; if (conePlaces(g)[i] != null) return;
-  if (SC.tie && q.length) q[q.length - 1].push(i); else q.push([i]);
-  SC.tie = false; coneApply();
-  if (g === 0 && coneDone(0) && !coneDone(1)) SC.coneG = 1;
-  scSave(); scRender();
-}
-function coneUndo() {
-  if (!SC.cone[SC.coneG].length && SC.coneG === 1) SC.coneG = 0;
-  const q = SC.cone[SC.coneG]; if (!q.length) return;
-  q[q.length - 1].pop(); if (!q[q.length - 1].length) q.pop();
-  SC.tie = false; coneApply(); scSave(); scRender();
+let coneClrArm = 0;
+function coneAct(btn) {
+  const act = btn.dataset.cone, g = SC.coneG, q = SC.cone[g];
+  CH.msg = "";
+  if (act === "g0" || act === "g1") { SC.coneG = act === "g1" ? 1 : 0; coneTie = false; }
+  else if (act === "t") {
+    const i = +btn.dataset.i; if (conePlaces(g)[i] != null) return;
+    if (coneTie && q.length) q[q.length - 1].push(i); else q.push([i]);
+    coneTie = false;
+    if (g === 0 && coneDone(0) && !coneDone(1)) SC.coneG = 1;
+  } else if (act === "tie") coneTie = !coneTie;
+  else if (act === "undo") {
+    if (!q.length && g === 1) SC.coneG = 0;
+    const u = SC.cone[SC.coneG];
+    if (u.length) { u[u.length - 1].pop(); if (!u[u.length - 1].length) u.pop(); }
+    coneTie = false;
+  } else if (act === "save" || act === "one") {
+    const d = coneResult(act === "one");
+    SC.places.cone = d.pl; SC.hist.cone = d.order;
+    CH.msg = "Saved. Deck the Cone places are on the Scoreboard" + (act === "one" ? ", using Game 1 only." : ".");
+  } else if (act === "clr") {
+    const now = Date.now();
+    if (now - coneClrArm > 3000) { coneClrArm = now; btn.textContent = "Tap again to clear"; setTimeout(() => { if (btn.isConnected) btn.textContent = "Clear these scores"; }, 3000); return; }
+    coneClrArm = 0; SC.cone = [[], []]; SC.coneG = 0; coneTie = false;
+  }
+  scSave(); scRender(); chRender();
 }
 function scPts(p, rid) { if (p == null) return null; const b = SC.scale === "321" ? Math.max(0, 4 - p) : Math.max(0, S.teams.length + 1 - p); return rid === "rolloff" ? b * SC.dbl : b; }
 function rankBy(rows, key, desc) {
@@ -925,8 +946,7 @@ function scRender() {
   $("scTeams").innerHTML = left.map(i => `<button class="b tbtn" data-t="${i}">${BADGE(i, 24)}${esc(S.teams[i])}</button>`).join("");
   $("scOrder").innerHTML = hist.map(i => `<li value="${pl[i]}">${esc(S.teams[i])} <span>${scPts(pl[i], rd.id)} pts</span></li>`).join("");
   const cone = SC.cur === "cone";
-  $("scGames").hidden = !cone; if (cone) coneRender(); else $("scGames").innerHTML = "";
-  $("scHow").textContent = cone ? "First team out gets last place, and the last team left gets 1st without a tap. If two teams go out together, turn on \"ties\" before tapping the second one." : "Tap teams in finish order. Turn on \"ties\" before tapping a team that tied the one before it.";
+  $("scHow").textContent = (cone ? "Score this round on the Challenges tab, then save it. Use this page only to fix a mistake. " : "") + "Tap teams in finish order, 1st place first. Turn on \"ties\" before tapping a team that tied the one before it.";
   $("scTie").textContent = "Next tap ties the last one: " + (SC.tie ? "on" : "off");
   $("scTie").classList.toggle("on", SC.tie);
   const imp = rd.imp ? scImportData(rd) : null;
@@ -941,19 +961,13 @@ function scRender() {
 $("scRounds").addEventListener("click", e => { const b = e.target.closest("[data-r]"); if (!b) return; SC.cur = b.dataset.r; SC.tie = false; scSave(); scRender(); });
 $("scTeams").addEventListener("click", e => {
   const b = e.target.closest("[data-t]"); if (!b) return;
-  if (SC.cur === "cone") { coneTap(+b.dataset.t); return; }
   const i = +b.dataset.t, pl = SC.places[SC.cur], hist = SC.hist[SC.cur];
   if (pl[i] != null) return;
   pl[i] = SC.tie && hist.length ? pl[hist[hist.length - 1]] : hist.length + 1;
   hist.push(i); SC.tie = false; scSave(); scRender();
 });
 $("scTie").addEventListener("click", () => { SC.tie = !SC.tie; scRender(); });
-$("scGames").addEventListener("click", e => {
-  const b = e.target.closest("[data-g]");
-  if (b) { SC.coneG = +b.dataset.g; SC.tie = false; scSave(); scRender(); return; }
-  if (e.target.closest("[data-one]")) { const a = conePlaces(0); coneSet(S.teams.map((_, i) => ({ i, sum: a[i], g2: 0 }))); scSave(); scRender(); }
-});
-$("scUndo").addEventListener("click", () => { if (SC.cur === "cone") { coneUndo(); return; } const hist = SC.hist[SC.cur]; if (!hist.length) return; SC.places[SC.cur][hist.pop()] = null; SC.tie = false; scSave(); scRender(); });
+$("scUndo").addEventListener("click", () => { const hist = SC.hist[SC.cur]; if (!hist.length) return; SC.places[SC.cur][hist.pop()] = null; SC.tie = false; scSave(); scRender(); });
 $("scImport").addEventListener("click", () => {
   const rd = ROUNDS.find(r => r.id === SC.cur), d = scImportData(rd); if (!d) return;
   SC.places[rd.id] = d.pl.slice();
@@ -963,12 +977,12 @@ $("scImport").addEventListener("click", () => {
 $("scClear").addEventListener("click", () => {
   const now = Date.now();
   if (now - scClearArm > 3000) { scClearArm = now; $("scClear").textContent = "Tap again to clear"; setTimeout(() => { $("scClear").textContent = "Clear this round"; }, 3000); return; }
-  scClearArm = 0; if (SC.cur === "cone") { SC.cone = [[], []]; SC.coneG = 0; } SC.places[SC.cur] = S.teams.map(() => null); SC.hist[SC.cur] = []; SC.tie = false; scSave(); scRender();
+  scClearArm = 0; SC.places[SC.cur] = S.teams.map(() => null); SC.hist[SC.cur] = []; SC.tie = false; scSave(); scRender();
 });
 $("scReset").addEventListener("click", () => {
   const now = Date.now();
   if (now - scResetArm > 3000) { scResetArm = now; $("scReset").textContent = "Tap again to reset everything"; setTimeout(() => { $("scReset").textContent = "Reset the whole scoreboard"; }, 3000); return; }
-  scResetArm = 0; SC.cone = [[], []]; SC.coneG = 0; SC.places = {}; SC.hist = {}; SC.cur = ROUNDS[0].id; SC.tie = false; scSave(); scRender();
+  scResetArm = 0; SC.places = {}; SC.hist = {}; SC.cur = ROUNDS[0].id; SC.tie = false; scSave(); scRender();
 });
 $("scScale").addEventListener("change", () => { SC.scale = $("scScale").value === "321" ? "321" : "count"; scSave(); scRender(); });
 $("scDbl").addEventListener("change", () => { SC.dbl = $("scDbl").value === "2" ? 2 : 1; scSave(); scRender(); });
@@ -1155,7 +1169,7 @@ function chRender() {
       <div class="bar" style="justify-content:center"><button class="b pri" id="muGo"${mus.on ? " disabled" : ""}>Start music · round ${mus.round + 1}</button><button class="b" id="muStop"${mus.on ? "" : " disabled"}>Stop now</button><button class="b" id="muReset">Reset round count</button></div>
       <div class="grid"><div><label class="chk"><input type="checkbox" id="muOwn"${CH.own ? " checked" : ""}> I'll play my own music (the app only buzzes and shows STOP)</label></div>
       <div><label for="muMin">Music stops at a random time between (seconds)</label><div class="bar" style="margin:0"><input id="muMin" type="number" min="3" max="120" inputmode="numeric" value="${CH.min}" style="width:96px"> <span style="align-self:center">and</span> <input id="muMax" type="number" min="4" max="180" inputmode="numeric" value="${CH.max}" style="width:96px"></div></div></div>
-      <p class="note">The app picks the stop time, so the host can play too. Music: "Deck the Halls" (traditional).</p></div>`;
+      <p class="note">The app picks the stop time, so the host can play too. Music: "Deck the Halls" (traditional).</p></div>` + coneHTML();
   } else if (R.tool === "heats") {
     const hl = heatList();
     const label = (h, k) => `Heat ${k + 1}: Group ${h[0]}, partner ${h[1]} wears`;
@@ -1178,6 +1192,7 @@ function chRender() {
 $("chRounds").addEventListener("click", e => { const b = e.target.closest("[data-c]"); if (!b) return; CH.cur = b.dataset.c; CH.msg = ""; chSave(); chRender(); });
 $("chCard").addEventListener("click", e => {
   const btn = e.target.closest("button"), id = btn && btn.id, act = btn && btn.dataset.act;
+  if (btn && btn.dataset.cone) { coneAct(btn); return; }
   if (act) {
     rawFix(); const R = CH.raw, i = +btn.dataset.i, v = +btn.dataset.v, rid = CH.cur;
     CH.msg = "";

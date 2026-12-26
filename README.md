@@ -20,7 +20,7 @@ the laptop keep working as a backup.
   zip. Finish order is saved to localStorage key `hzResults.hotline` for the Scoreboard.
   Phones shrink photos to about 120 KB and send them in 40 KB pieces over the same MQTT server.
 - Scoreboard (working): the 2026 rounds (Deck the Cone, Ho Ho Hole, Holiday Hotline, Santa's Beard,
-  Tick-Tock Tinsel Talk, Holiday Roll-off). Tap teams in finish order to enter placements. Points default to
+  Tick-Tock Tinsel Talk, Holiday Roll-off). Tap teams in finish order to enter placements. Deck the Cone has Game 1 and Game 2: tap teams as they go out, and the totals and places fill in. Points default to
   team count down to 1 (6-5-4-3-2-1). Hotline and Tinsel Talk results can be imported. Shows Roll-off rolls per
   team (+1 for 3rd and 4th, +2 for the last two). Saved in localStorage key `hzScore`.
 - Challenges (working): a rules card per round for the TV. Deck the Cone has built-in music ("Deck the Halls",

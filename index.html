@@ -169,6 +169,10 @@ textarea{min-height:200px;resize:vertical}
 .pop img{max-width:100%;max-height:74vh;border-radius:18px;box-shadow:0 0 0 8px var(--tc,#fff);display:block;margin:0 auto}
 .pop .cap{font:400 clamp(24px,4vw,42px)/1.1 'Archivo Black',sans-serif;margin-top:16px;display:flex;justify-content:center;align-items:center;gap:12px;flex-wrap:wrap}
 .pop .sub{color:var(--gold);font-weight:700;font-size:clamp(18px,2.4vw,26px);margin-top:6px}
+.fix{display:none;gap:8px;justify-content:center;margin-top:10px}
+.clock.paused .side:not(.out) .fix{display:flex}
+.fix button{min-width:64px;min-height:44px;border-radius:10px;border:2px solid #fff;background:#10241c;color:#fff;font:700 18px Rubik,sans-serif;cursor:pointer}
+.fix button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .wtop{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;margin-top:14px;align-items:stretch}
 .wbox{background:var(--face);border-radius:20px;padding:18px 22px}
 .wbox h2{margin:0 0 10px;font-size:clamp(20px,2vw,28px)}
@@ -415,7 +419,7 @@ if (window.HZ) { const st = document.createElement("style"); st.textContent = HZ
 function build() {
   const cl = $("clock");
   cl.classList.toggle("many", S.mode === "group");
-  cl.innerHTML = M.ids.map((ti, s) => `<div class="side" style="--tc:${window.HZ ? HZ.color(ti)[0] : "transparent"};--tink:${window.HZ ? HZ.color(ti)[1] : "inherit"}" data-s="${s}" role="button" tabindex="0"><div class="nm"></div><div class="tm"></div><div class="cnt"></div><div class="ky"></div><div class="tag"></div></div>`).join("");
+  cl.innerHTML = M.ids.map((ti, s) => `<div class="side" style="--tc:${window.HZ ? HZ.color(ti)[0] : "transparent"};--tink:${window.HZ ? HZ.color(ti)[1] : "inherit"}" data-s="${s}" role="button" tabindex="0"><div class="nm"></div><div class="tm"></div><div class="cnt"></div><div class="ky"></div><div class="tag"></div><div class="fix"><button data-fix="-1">−${S.pen} s</button><button data-fix="1">+${S.pen} s</button></div></div>`).join("");
 }
 function render() {
   const duel = S.mode === "duel";
@@ -430,6 +434,8 @@ function render() {
     el.classList.toggle("lost", duel && M.ph === "over" && M.loser === s);
     el.classList.toggle("out", !duel && !M.alive[s]);
   });
+  $("clock").classList.toggle("paused", M.ph === "pause");
+  $("clock").querySelectorAll("[data-fix]").forEach(b => { const s = +b.closest(".side").dataset.s, up = b.dataset.fix === "1"; b.textContent = (up ? "+" : "−") + S.pen + " s"; b.setAttribute("aria-label", (up ? "Give " : "Take ") + S.pen + " seconds " + (up ? "to " : "from ") + tn(s)); });
   $("go").firstChild.textContent = M.ph === "run" ? "Pause" : M.ph === "pause" ? "Resume" : "Start";
   $("mode").textContent = "Mode: " + (duel ? "Head-to-head" : "All teams");
   $("mode").disabled = M.ph === "run" || M.ph === "pause";
@@ -445,10 +451,10 @@ function render() {
   if (duel) rows.sort((x, y) => S.rank === "ans" ? (y.a - x.a || y.p - x.p) : (y.p - x.p || y.l - x.l));
   else { rows.forEach(r => { r.sum = tinselSum(games, r.i); }); rankBy(rows, "sum", false); }
   const cols = duel ? [] : Array.from({ length: Math.max(3, games.length) }, (_, k) => k);
-  $("sbHead").innerHTML = `<tr>${duel ? "" : `<th class="rk">Place</th>`}<th>Team</th>${cols.map(k => `<th class="n">Game ${k + 1}</th>`).join("")}${duel ? "" : `<th class="n">Total</th>`}<th class="n">Wins</th><th class="n">Answers</th><th class="n">Time left</th><th class="n">Adjust wins</th></tr>`;
-  $("sb").innerHTML = rows.map(r => `<tr class="${(duel ? r.i === S.order[0] : any && r.rank === 1) ? "champ" : ""}">${duel ? "" : `<td class="rk">${any ? ordinal(r.rank) : "–"}</td>`}<td><span class="tcell">${BADGE(r.i, 28)}${esc(r.n)}</span></td>${cols.map(k => `<td class="n">${games[k] ? ordinal(tinselPlace(games[k], r.i)) : "–"}</td>`).join("")}${duel ? "" : `<td class="n"><b>${any ? r.sum : "–"}</b></td>`}<td class="n">${r.p}</td><td class="n">${r.a}</td><td class="n">${r.l.toFixed(1)} s</td><td class="n"><button class="adj" data-i="${r.i}" data-d="-1" aria-label="Remove a win from ${esc(r.n)}">−</button><button class="adj" data-i="${r.i}" data-d="1" aria-label="Add a win to ${esc(r.n)}">+</button></td></tr>`).join("");
+  $("sbHead").innerHTML = `<tr>${duel ? "" : `<th class="rk">Place</th>`}<th>Team</th>${cols.map(k => `<th class="n">Game ${k + 1}</th>`).join("")}${duel ? "" : `<th class="n">Total</th>`}<th class="n">Wins</th><th class="n">Answers</th>${duel ? `<th class="n">Time left</th><th class="n">Adjust wins</th>` : ""}</tr>`;
+  $("sb").innerHTML = rows.map(r => `<tr class="${(duel ? r.i === S.order[0] : any && r.rank === 1) ? "champ" : ""}">${duel ? "" : `<td class="rk">${any ? ordinal(r.rank) : "–"}</td>`}<td><span class="tcell">${BADGE(r.i, 28)}${esc(r.n)}</span></td>${cols.map(k => `<td class="n">${games[k] ? ordinal(tinselPlace(games[k], r.i)) : "–"}</td>`).join("")}${duel ? "" : `<td class="n"><b>${any ? r.sum : "–"}</b></td>`}<td class="n">${r.p}</td><td class="n">${r.a}</td>${duel ? `<td class="n">${r.l.toFixed(1)} s</td><td class="n"><button class="adj" data-i="${r.i}" data-d="-1" aria-label="Remove a win from ${esc(r.n)}">−</button><button class="adj" data-i="${r.i}" data-d="1" aria-label="Add a win to ${esc(r.n)}">+</button></td>` : ""}</tr>`).join("");
   const q = S.order.slice(2).map(i => S.teams[i]);
-  $("deck").textContent = duel && q.length ? "On deck: " + q.join(", ") : (duel ? "" : "Place = lowest total of finishing places. Wins, answers and time left don't change it. Each team's own button passes the turn. Pressing out of turn does nothing.");
+  $("deck").textContent = duel && q.length ? "On deck: " + q.join(", ") : (duel ? "" : "Place = lowest total of finishing places. Wins and answers don't change it. Each team's own button passes the turn. Pressing out of turn does nothing.");
   draw();
   broadcast();
 }
@@ -492,7 +498,7 @@ function timeout(s) {
 function go() {
   aud();
   if (M.ph === "ready") { M.ph = "run"; M.a = M.st; M.lastSw = performance.now(); say(tn(M.a) + " goes first"); }
-  else if (M.ph === "run") { M.ph = "pause"; say("Paused"); }
+  else if (M.ph === "run") { M.ph = "pause"; say("Paused. Use the buttons on a team's clock to take or give back " + S.pen + " seconds."); }
   else if (M.ph === "pause") { M.ph = "run"; say(""); }
   render();
 }
@@ -529,6 +535,13 @@ function pen() {
   M.t[M.a] = Math.max(0, M.t[M.a] - S.pen * 1000);
   say("−" + S.pen + " sec for " + tn(M.a));
   if (M.t[M.a] <= 0 && M.ph === "run") timeout(M.a); else draw();
+}
+// Paused only: change any team's clock, not just the team whose turn it is.
+function fixTime(s, dir) {
+  if (M.ph !== "pause" || !M.alive[s]) return;
+  M.t[s] = Math.max(0, M.t[s] + dir * S.pen * 1000);
+  say((dir < 0 ? "−" : "+") + S.pen + " sec for " + tn(s) + (M.t[s] <= 0 ? ". They're out when their turn comes." : ""));
+  draw(); broadcast();
 }
 function snap() { undoSnap = JSON.stringify({ order: S.order, pts: S.pts, left: S.left, ans: S.ans, gstart: S.gstart, games: S.games }); }
 function addAnswers() { M.ids.forEach((ti, s) => { S.ans[ti] += M.c[s]; }); }
@@ -1214,7 +1227,12 @@ addEventListener("keydown", e => {
   else if (k === "n") { S.ci = (S.ci + 1) % S.cats.length; save(); render(); }
 });
 
+$("clock").addEventListener("click", e => {
+  const b = e.target.closest("[data-fix]"); if (!b) return;
+  b.blur(); fixTime(+b.closest(".side").dataset.s, +b.dataset.fix);
+});
 $("clock").addEventListener("pointerdown", e => {
+  if (e.target.closest("[data-fix]")) return;
   const el = e.target.closest(".side"); if (!el) return;
   e.preventDefault(); const s = +el.dataset.s;
   if (S.mode === "group" && s !== M.a) return;

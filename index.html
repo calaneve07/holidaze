@@ -263,11 +263,11 @@ textarea{min-height:200px;resize:vertical}
     <div id="qr" aria-label="QR code to join"></div>
   </section>
 
-  <h2>Scoreboard</h2>
-  <table>
-    <thead><tr><th>Team</th><th class="n">Wins</th><th class="n">Answers</th><th class="n">Time left</th><th class="n">Adjust wins</th></tr></thead>
+  <h2 id="sbT">Tinsel Talk standings</h2>
+  <div class="sctable"><table>
+    <thead id="sbHead"></thead>
     <tbody id="sb"></tbody>
-  </table>
+  </table></div>
   <p class="note" id="deck"></p>
 
   <details id="set">
@@ -282,7 +282,7 @@ textarea{min-height:200px;resize:vertical}
         <div class="bar" style="margin:0"><button class="b" id="k0"></button><button class="b" id="k1"></button></div>
         <p class="note">Tap a button above, then press the key or clicker for that side. Tapping a clock face also switches turns.</p>
         <label class="chk"><input type="checkbox" id="alt"> Partners alternate turns (phones)</label>
-        <label for="rank">Rank teams by</label><select id="rank"><option value="wins">Wins (time left breaks ties)</option><option value="ans">Total answers (wins break ties)</option></select>
+        <label for="rank">Rank teams by (Head-to-head only)</label><select id="rank"><option value="wins">Wins (time left breaks ties)</option><option value="ans">Total answers (wins break ties)</option></select>
         <label>All-teams buttons (one per team)</label><div class="bar" id="tk" style="margin:0"></div>
         <p class="note">In All-teams mode, a team's button only works on its own turn.</p>
         <button class="b" id="resetAll" style="margin-top:14px">Reset all scores</button>
@@ -394,14 +394,21 @@ function render() {
   $("k1").textContent = "Right: " + keyName(S.keys[1]);
   $("rank").value = S.rank;
   $("tk").innerHTML = S.teams.map((n, i) => `<button class="b" data-t="${i}">${assign === "t" + i ? "Press a key…" : esc(n) + ": " + esc(keyName(S.tkeys[i]))}</button>`).join("");
-  const rows = S.teams.map((n, i) => ({ n, i, p: S.pts[i], l: S.left[i], a: S.ans[i] }))
-    .sort((x, y) => S.rank === "ans" ? (y.a - x.a || y.p - x.p) : (y.p - x.p || y.l - x.l));
-  $("sb").innerHTML = rows.map(r => `<tr class="${duel && r.i === S.order[0] ? "champ" : ""}"><td><span class="tcell">${BADGE(r.i, 28)}${esc(r.n)}</span></td><td class="n">${r.p}</td><td class="n">${r.a}</td><td class="n">${r.l.toFixed(1)} s</td><td class="n"><button class="adj" data-i="${r.i}" data-d="-1" aria-label="Remove a win from ${esc(r.n)}">−</button><button class="adj" data-i="${r.i}" data-d="1" aria-label="Add a win to ${esc(r.n)}">+</button></td></tr>`).join("");
+  const games = duel ? [] : tinselGames(), any = games.length > 0;
+  const rows = S.teams.map((n, i) => ({ n, i, p: S.pts[i], l: S.left[i], a: S.ans[i] }));
+  if (duel) rows.sort((x, y) => S.rank === "ans" ? (y.a - x.a || y.p - x.p) : (y.p - x.p || y.l - x.l));
+  else { rows.forEach(r => { r.sum = tinselSum(games, r.i); }); rankBy(rows, "sum", false); }
+  const cols = duel ? [] : Array.from({ length: Math.max(3, games.length) }, (_, k) => k);
+  $("sbHead").innerHTML = `<tr>${duel ? "" : `<th class="rk">Place</th>`}<th>Team</th>${cols.map(k => `<th class="n">Game ${k + 1}</th>`).join("")}${duel ? "" : `<th class="n">Total</th>`}<th class="n">Wins</th><th class="n">Answers</th><th class="n">Time left</th><th class="n">Adjust wins</th></tr>`;
+  $("sb").innerHTML = rows.map(r => `<tr class="${(duel ? r.i === S.order[0] : any && r.rank === 1) ? "champ" : ""}">${duel ? "" : `<td class="rk">${any ? ordinal(r.rank) : "–"}</td>`}<td><span class="tcell">${BADGE(r.i, 28)}${esc(r.n)}</span></td>${cols.map(k => `<td class="n">${games[k] ? ordinal(tinselPlace(games[k], r.i)) : "–"}</td>`).join("")}${duel ? "" : `<td class="n"><b>${any ? r.sum : "–"}</b></td>`}<td class="n">${r.p}</td><td class="n">${r.a}</td><td class="n">${r.l.toFixed(1)} s</td><td class="n"><button class="adj" data-i="${r.i}" data-d="-1" aria-label="Remove a win from ${esc(r.n)}">−</button><button class="adj" data-i="${r.i}" data-d="1" aria-label="Add a win to ${esc(r.n)}">+</button></td></tr>`).join("");
   const q = S.order.slice(2).map(i => S.teams[i]);
-  $("deck").textContent = duel && q.length ? "On deck: " + q.join(", ") : (duel ? "" : "Each team's own button passes the turn. Pressing out of turn does nothing.");
+  $("deck").textContent = duel && q.length ? "On deck: " + q.join(", ") : (duel ? "" : "Place = lowest total of finishing places. Wins, answers and time left don't change it. Each team's own button passes the turn. Pressing out of turn does nothing.");
   draw();
   broadcast();
 }
+function tinselGames() { return (S.games || []).filter(x => Array.isArray(x) && x.length); }
+function tinselPlace(game, i) { const k = game.indexOf(i); return k < 0 ? S.teams.length : k + 1; }
+function tinselSum(games, i) { return games.reduce((a, g) => a + tinselPlace(g, i), 0); }
 function draw() {
   $("clock").querySelectorAll(".side").forEach(el => {
     const s = +el.dataset.s;
@@ -784,9 +791,9 @@ function scImportData(r) {
     return { pl, note: "Hotline tab results saved at " + t.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + "." };
   }
   if (r.imp === "tinsel") {
-    const g = (S.games || []).filter(x => Array.isArray(x) && x.length);
+    const g = tinselGames();
     if (!g.length) return null;
-    const rows = S.teams.map((n, i) => ({ i, sum: g.reduce((a, game) => { const k = game.indexOf(i); return a + (k < 0 ? S.teams.length : k + 1); }, 0) }));
+    const rows = S.teams.map((n, i) => ({ i, sum: tinselSum(g, i) }));
     rankBy(rows, "sum", false);
     const pl = S.teams.map(() => null); rows.forEach(x => { pl[x.i] = x.rank; });
     return { pl, note: g.length + (g.length === 1 ? " all-teams game" : " all-teams games") + " saved on the Tinsel Talk tab. Lowest total of finishing places ranks first: " + rows.map(x => S.teams[x.i] + " " + x.sum).join(", ") + "." };

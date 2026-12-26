@@ -1367,12 +1367,19 @@ let mq = null, phones = {}, roomCode = null;
 function genCode() { const a = "ABCDEFGHJKMNPQRSTUVWXYZ"; let x = ""; for (let i = 0; i < 5; i++) x += a[Math.floor(Math.random() * a.length)]; return x; }
 function netSay(t) { $("netStatus").textContent = t; $("wNet").textContent = /^(Ready|Phone connected)/.test(t) ? "" : t; }
 const T = x => "holidaze/" + roomCode + "/" + x;
+// What phones show: the photo screen, the buzzer, or a "you're in" waiting screen.
+// A round that's running keeps its phone screen even if the host looks at another tab.
+function phoneScreen() {
+  if (view === "hotline") return "hotline";
+  if (view === "clock" || M.ph === "run" || M.ph === "pause") return "clock";
+  return H.ph === "run" ? "hotline" : "lobby";
+}
 function stateMsg() {
   const alive = S.teams.map(() => false), time = S.teams.map(() => null);
   M.ids.forEach((ti, s) => { alive[ti] = M.alive[s]; time[ti] = Math.max(0, Math.round(M.t[s] / 100) / 10); });
   const taken = livePhones().filter(p => p.team != null && p.seat).map(p => p.team + p.seat);
   return { t: "state", alt: S.alt, taken, next: S.teams.map((_, i) => nextSeat(i)), both: S.teams.map((_, i) => bothLive(i)), teams: S.teams, mode: S.mode, ph: M.ph, cat: cat(), active: M.a == null ? null : M.ids[M.a], inMatch: M.ids, alive, time,
-    game: view === "hotline" ? "hotline" : "clock",
+    game: phoneScreen(), now: view === "challenges" ? (ROUNDS.find(r => r.id === CH.cur) || {}).name : view === "scoreboard" ? "Scoreboard" : "",
     hl: { ph: H.ph, left: Math.ceil(hLeft() / 1000), have: S.teams.map((_, i) => [!!H.photos[i + "A"], !!H.photos[i + "B"]]) } };
 }
 function broadcast() {

@@ -48,6 +48,11 @@ h1{font:400 26px/1.05 'Archivo Black',sans-serif;margin:8px 0 6px}
 .conn{text-align:center;color:var(--dim);font-size:13px;margin-top:6px}
 .htime{text-align:center;font:400 clamp(40px,14vw,64px)/1 'Archivo Black',sans-serif;font-variant-numeric:tabular-nums;margin-top:12px}
 .htime.low{color:var(--gold)}
+.lob{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center}
+.lin{font:400 clamp(34px,12vw,56px)/1 'Archivo Black',sans-serif;color:var(--gold)}
+.lteam{font:400 clamp(24px,8vw,38px)/1.1 'Archivo Black',sans-serif;overflow-wrap:anywhere}
+.lseat{font-size:18px}
+.lob .cat{margin:0}
 .hslots{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:12px}
 .hs{background:var(--face);border-radius:12px;padding:8px;text-align:center;font-size:15px;color:var(--dim);min-height:64px;display:grid;place-items:center;gap:4px}
 .hs.ok{color:var(--ink);box-shadow:0 0 0 3px var(--tc,var(--gold))}
@@ -79,6 +84,19 @@ h1{font:400 26px/1.05 'Archivo Black',sans-serif;margin:8px 0 6px}
   <div class="conn" id="conn"></div>
 </div>
 
+<div class="view" id="lobby" hidden>
+  <div class="top"><div class="me">Holidaze Craze</div><button class="chg" id="chg3">Change team</button></div>
+  <div class="lob">
+    <div id="lBadge"></div>
+    <div class="lin">You're in!</div>
+    <div class="lteam" id="lTeam"></div>
+    <div class="lseat" id="lSeat"></div>
+    <div class="cat" id="lNow" hidden></div>
+    <p class="note" style="margin:0">Keep this page open. Your buzzer and photo button show up here when it's time.</p>
+  </div>
+  <div class="conn" id="conn3"></div>
+</div>
+
 <div class="view" id="hot" hidden>
   <div class="top"><div class="me" id="me2"></div><button class="chg" id="chg2">Change team</button></div>
   <div class="cat">Holiday Hotline: send your photo</div>
@@ -105,7 +123,7 @@ try { const v = localStorage.getItem("hccSeat-" + room); if (v) { myTeam = +v.sl
 
 if (window.HZ) { const st = document.createElement("style"); st.textContent = HZ.css; document.head.appendChild(st); }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-function connText(t) { $("conn").textContent = t; $("conn2").textContent = t; $("joinNote").textContent = t; }
+function connText(t) { $("conn").textContent = t; $("conn2").textContent = t; $("conn3").textContent = t; $("joinNote").textContent = t; }
 function send(m) {
   if (!mq || !mq.connected) return;
   m.id = myId;
@@ -163,9 +181,16 @@ function pickSeat(i, seat) {
 function render() {
   if (!state) return;
   const valid = myTeam != null && !!mySeat && myTeam >= 0 && myTeam < state.teams.length;
-  const hot = valid && state.game === "hotline";
-  $("join").hidden = valid; $("pad").hidden = !valid || hot; $("hot").hidden = !hot;
+  const hot = valid && state.game === "hotline", lob = valid && state.game === "lobby";
+  $("join").hidden = valid; $("pad").hidden = !valid || hot || lob; $("hot").hidden = !hot; $("lobby").hidden = !lob;
   if (hot) { renderHot(); return; }
+  if (lob) {
+    $("lBadge").innerHTML = window.HZ ? HZ.badge(myTeam, 88) : "";
+    $("lTeam").textContent = state.teams[myTeam];
+    $("lSeat").textContent = "You're Player " + mySeat + ". " + (state.both && state.both[myTeam] ? "Your partner is in too ✓" : "Waiting for your partner to scan.");
+    $("lNow").hidden = !state.now; $("lNow").textContent = state.now ? "On the TV: " + state.now : "";
+    return;
+  }
   if (!valid) {
     $("joinNote").textContent = joinMsg || "Tap your team and spot. Partners take A and B.";
     const taken = new Set(state.taken || []);
@@ -193,7 +218,7 @@ function render() {
 }
 
 $("teams").addEventListener("click", e => { const b = e.target.closest("[data-i]"); if (b) pickSeat(+b.dataset.i, b.dataset.s); });
-["chg", "chg2"].forEach(id => $(id).addEventListener("click", () => { clearSeat(); send({ t: "hello", team: null }); render(); }));
+["chg", "chg2", "chg3"].forEach(id => $(id).addEventListener("click", () => { clearSeat(); send({ t: "hello", team: null }); render(); }));
 $("btn").addEventListener("pointerdown", e => {
   e.preventDefault();
   askWake();

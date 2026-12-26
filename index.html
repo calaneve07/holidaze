@@ -222,6 +222,7 @@ textarea{min-height:200px;resize:vertical}
         <h2>Name your team</h2>
         <div id="wTeams"></div>
         <p class="note" style="margin:8px 0 0">Names save as you type and show up everywhere, phones included. ✓ means that partner's phone is connected.</p>
+        <div class="bar" style="margin:10px 0 0;align-items:center"><button class="b" id="wOut">Sign out all phones</button><span class="note" id="wOutMsg" aria-live="polite"></span></div>
       </div>
     </div>
     <div class="wbot">
@@ -1378,7 +1379,7 @@ function stateMsg() {
   const alive = S.teams.map(() => false), time = S.teams.map(() => null);
   M.ids.forEach((ti, s) => { alive[ti] = M.alive[s]; time[ti] = Math.max(0, Math.round(M.t[s] / 100) / 10); });
   const taken = livePhones().filter(p => p.team != null && p.seat).map(p => p.team + p.seat);
-  return { t: "state", alt: S.alt, taken, next: S.teams.map((_, i) => nextSeat(i)), both: S.teams.map((_, i) => bothLive(i)), teams: S.teams, mode: S.mode, ph: M.ph, cat: cat(), active: M.a == null ? null : M.ids[M.a], inMatch: M.ids, alive, time,
+  return { t: "state", so: signedOut, alt: S.alt, taken, next: S.teams.map((_, i) => nextSeat(i)), both: S.teams.map((_, i) => bothLive(i)), teams: S.teams, mode: S.mode, ph: M.ph, cat: cat(), active: M.a == null ? null : M.ids[M.a], inMatch: M.ids, alive, time,
     game: phoneScreen(), now: view === "challenges" ? (ROUNDS.find(r => r.id === CH.cur) || {}).name : view === "scoreboard" ? "Scoreboard" : "",
     hl: { ph: H.ph, left: Math.ceil(hLeft() / 1000), have: S.teams.map((_, i) => [!!H.photos[i + "A"], !!H.photos[i + "B"]]) } };
 }
@@ -1419,17 +1420,35 @@ function onIn(d) {
   const p = phones[d.id] || (phones[d.id] = { team: null, seat: null, seen: 0 });
   p.seen = Date.now();
   if (d.t !== "hello" && d.t !== "ping") {}
-  else if (d.team == null) { p.team = null; p.seat = null; }
+  else if (d.team == null) {
+    // Tabs in one browser share an id. A leftover tab on the team picker must not sign out the tab that joined.
+    if (d.t === "hello" || !p.at || Date.now() - p.at > 10000) { p.team = null; p.seat = null; }
+  }
   else {
     const ti = +d.team, seat = d.seat === "B" ? "B" : "A";
     const holder = livePhones().find(q => q !== p && q.team === ti && q.seat === seat);
     if (!(ti >= 0 && ti < S.teams.length) || holder) { p.team = null; p.seat = null; sendTo(d.id, { t: "seatTaken" }); }
-    else { p.team = ti; p.seat = seat; }
+    else { p.team = ti; p.seat = seat; p.at = Date.now(); }
   }
   if (d.t === "hello" || fresh) { renderPhones(); broadcast(); netSay("Phone connected. Ready for more phones · v6"); }
   if (d.t === "press") { aud(); remotePress(p.team, d.id, p.seat); }
   if (d.t === "ph") hChunk(p, d);
 }
+// Sign out all phones: the time of the last sign-out goes out with every state message, so a phone
+// that was asleep is signed out when it comes back. "seatTaken" also clears pages opened before this existed.
+let signedOut = 0, outArm = 0;
+try { signedOut = +localStorage.getItem("hzOut") || 0; } catch (e) {}
+$("wOut").addEventListener("click", () => {
+  const now = Date.now(), n = livePhones().filter(p => p.team != null).length;
+  if (now - outArm > 3000) { outArm = now; $("wOut").textContent = "Tap again to sign out everyone"; setTimeout(() => { $("wOut").textContent = "Sign out all phones"; }, 3000); return; }
+  outArm = 0; $("wOut").textContent = "Sign out all phones";
+  if (!mq || !mq.connected) { $("wOutMsg").textContent = "Not connected to the game server. Try again in a moment."; return; }
+  signedOut = now; try { localStorage.setItem("hzOut", String(now)); } catch (e) {}
+  Object.keys(phones).forEach(id => { phones[id].team = null; phones[id].seat = null; sendTo(id, { t: "seatTaken" }); });
+  broadcast(); renderPhones();
+  $("wOutMsg").textContent = "Signed out" + (n ? " " + n + (n === 1 ? " phone." : " phones.") : ". No phones had a team.");
+  setTimeout(() => { $("wOutMsg").textContent = ""; }, 8000);
+});
 function startNet() {
   if (!window.mqtt) { netSay("Phone buttons couldn't load. Check the internet connection, or use keyboard buttons."); return; }
   try { roomCode = localStorage.getItem("hccRoom"); } catch (e) {}

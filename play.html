@@ -151,7 +151,14 @@ function connect() {
 }
 function onData(d) {
   if (!d || typeof d !== "object") return;
-  if (d.t === "state") { state = d; connText("Connected to game " + room + " · v6"); render(); }
+  if (d.t === "state") {
+    // The host signed everyone out since this page last checked.
+    if (d.so && d.so !== lastOut) {
+      const had = myTeam != null || joinMsg;
+      lastOut = d.so; try { localStorage.setItem("hzOut-" + room, String(d.so)); } catch (e) {}
+      if (had) { clearSeat(); joinMsg = "You've been signed out. Tap your team and spot to join again."; send({ t: "hello", team: null }); }
+    }
+    state = d; connText("Connected to game " + room + " · v6"); render(); }
   else if (d.t === "nope") flash(d.why === "partner" ? "Your partner's turn!" : "Not your turn!");
   else if (d.t === "phOk" && pend && d.pid === pend.pid) { clearTimeout(pend.timer); lastSent[pend.seat] = pend.data; pend = null; hFlash("Photo counted!"); render(); }
   else if (d.t === "phNo" && pend && d.pid === pend.pid) {
@@ -170,7 +177,8 @@ function flash(t) {
   const el = $("status"); el.textContent = t; el.classList.add("flash");
   clearTimeout(flashT); flashT = setTimeout(() => { el.classList.remove("flash"); render(); }, 1200);
 }
-let joinMsg = "";
+let joinMsg = "", lastOut = 0;
+try { lastOut = +localStorage.getItem("hzOut-" + room) || 0; } catch (e) {}
 function clearSeat() { myTeam = null; mySeat = null; try { localStorage.removeItem("hccSeat-" + room); } catch (e) {} }
 function pickSeat(i, seat) {
   myTeam = i; mySeat = seat; joinMsg = "";

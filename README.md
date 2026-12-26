@@ -11,6 +11,7 @@ connection. No direct device-to-device link is needed. Both need internet. Keybo
 the laptop keep working as a backup.
 
 ## Sections
+- Welcome (opens first): join QR code, team name boxes with phone status, tonight's lineup, and brief rules.
 - Tick-Tock Tinsel Talk (working, formerly Chess Clock): head-to-head and all-teams modes, phone buttons,
   keyboard backup. Each finished all-teams game's finish order is saved for the Scoreboard.
 - Hotline (working): Holiday Hotline photo round. Both partners send a photo from their phones. Photos

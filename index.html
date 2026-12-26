@@ -169,6 +169,24 @@ textarea{min-height:200px;resize:vertical}
 .pop img{max-width:100%;max-height:74vh;border-radius:18px;box-shadow:0 0 0 8px var(--tc,#fff);display:block;margin:0 auto}
 .pop .cap{font:400 clamp(24px,4vw,42px)/1.1 'Archivo Black',sans-serif;margin-top:16px;display:flex;justify-content:center;align-items:center;gap:12px;flex-wrap:wrap}
 .pop .sub{color:var(--gold);font-weight:700;font-size:clamp(18px,2.4vw,26px);margin-top:6px}
+.wtop{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;margin-top:14px;align-items:stretch}
+.wbox{background:var(--face);border-radius:20px;padding:18px 22px}
+.wbox h2{margin:0 0 10px;font-size:clamp(20px,2vw,28px)}
+.whi{font:400 clamp(28px,3.6vw,46px)/1.05 'Archivo Black',sans-serif;margin:16px 0 0;text-wrap:balance}
+.wjoin{display:flex;flex-direction:column;align-items:center;text-align:center;max-width:340px}
+#wQr{background:#fff;padding:14px;border-radius:14px;line-height:0}
+#wQr img,#wQr canvas{width:260px;height:260px}
+.wjoin p{margin:10px 0 0;font-size:18px;line-height:1.35}
+.wjoin .note{font-size:14px;overflow-wrap:anywhere}
+.wteam{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;margin:7px 0}
+.wteam input{font:700 clamp(18px,1.8vw,24px) Rubik,sans-serif;min-height:46px;padding:4px 14px;border-left:8px solid var(--tc)}
+.wteam input::placeholder{color:var(--dim);opacity:.8;font-weight:500}
+.wst{font-size:15px;color:var(--dim);white-space:nowrap}.wst b{color:var(--gold);margin-left:6px}
+.wbot{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:18px;margin-top:18px}
+.wbot ol,.wbot ul{margin:0;padding-left:26px}
+.wbot li{font-size:clamp(17px,1.5vw,21px);line-height:1.35;margin:6px 0}
+.wbot li b{color:var(--gold)}
+@media(max-width:800px){.wtop,.wbot{grid-template-columns:minmax(0,1fr)}.wjoin{max-width:none}}
 @media(max-width:600px){.phones{grid-template-columns:minmax(0,1fr)}.clock:not(.many){grid-template-columns:minmax(0,1fr)}.tm{font-size:clamp(64px,22vw,120px);margin:6px 0}.side{padding:12px 12px 16px}}
 </style>
 </head>
@@ -177,6 +195,7 @@ textarea{min-height:200px;resize:vertical}
   <header>
     <h1>Holidaze Craze</h1>
     <nav class="nav" aria-label="Sections">
+      <a href="#welcome" data-v="welcome">Welcome</a>
       <a href="#clock" data-v="clock">Tick-Tock Tinsel Talk</a>
       <a href="#hotline" data-v="hotline">Hotline</a>
       <a href="#scoreboard" data-v="scoreboard">Scoreboard</a>
@@ -184,6 +203,33 @@ textarea{min-height:200px;resize:vertical}
     </nav>
     <button class="b" id="fs">Full screen</button>
   </header>
+
+  <section class="view" id="v-welcome" hidden>
+    <p class="whi">Welcome to Holidaze Craze 2026</p>
+    <div class="wtop">
+      <div class="wbox wjoin">
+        <h2>Scan to join</h2>
+        <div id="wQr" aria-label="QR code to join"></div>
+        <p>Both partners scan. Pick your team, then <b>A</b> or <b>B</b>.</p>
+        <p class="note">Or open <b id="wJoin">…</b></p>
+        <p class="note" id="wNet"></p>
+      </div>
+      <div class="wbox">
+        <h2>Name your team</h2>
+        <div id="wTeams"></div>
+        <p class="note" style="margin:8px 0 0">Names save as you type and show up everywhere, phones included. ✓ means that partner's phone is connected.</p>
+      </div>
+    </div>
+    <div class="wbot">
+      <div class="wbox"><h2>Tonight's lineup</h2><ol id="wLine"></ol></div>
+      <div class="wbox"><h2>How it works</h2><ul>
+        <li id="wPts"></li>
+        <li><b>Catch-up:</b> trailing teams get bonus rolls in the finale.</li>
+        <li><b>Prizes:</b> the winning team takes home the bowling pin trophy. Last place gets a gag prize. Finale cups hide small prizes.</li>
+        <li><b>Phones:</b> keep them charged. You need them for the Hotline and as buzzers.</li>
+      </ul></div>
+    </div>
+  </section>
 
   <section class="view" id="v-hotline" hidden>
     <div class="cat hlhead"><small>Holiday Hotline</small><b id="hlTask">Each partner gets a different person outside the party to send a photo of themselves with something on their head, holding a sign with your team name and "Holidaze Craze 2026."</b><div class="hlt" id="hlTime">10:00</div></div>
@@ -1105,17 +1151,46 @@ $("chCard").addEventListener("change", e => {
   }
 });
 chRender();
-let view = "clock";
+let view = "welcome";
 function route() {
-  const h = (location.hash || "#clock").slice(1);
-  view = ["clock", "hotline", "scoreboard", "challenges"].includes(h) ? h : "clock";
+  const h = (location.hash || "#welcome").slice(1);
+  view = ["welcome", "clock", "hotline", "scoreboard", "challenges"].includes(h) ? h : "welcome";
   document.querySelectorAll(".view").forEach(v => { v.hidden = v.id !== "v-" + view; });
   document.querySelectorAll(".nav a").forEach(a => a.classList.toggle("cur", a.dataset.v === view));
   if (view !== "hotline") hClosePop();
+  if (view === "welcome") wRender();
   if (view === "scoreboard") scRender();
   if (view === "challenges") chRender();
   try { broadcast(); } catch (e) {}
 }
+// ---------- Welcome: join code, team names, tonight's plan ----------
+const wAuto = (n, i) => n === "Team " + (i + 1);
+let wTimer = 0;
+function wRender() {
+  const box = $("wTeams");
+  if (box.children.length !== S.teams.length) {
+    box.innerHTML = S.teams.map((_, i) => `<div class="wteam" style="--tc:${window.HZ ? HZ.color(i)[0] : "transparent"}">${BADGE(i, 38)}<input data-i="${i}" maxlength="24" autocomplete="off" spellcheck="false" placeholder="Team ${i + 1}: type a name" aria-label="Name for team ${i + 1}"><span class="wst"></span></div>`).join("");
+  }
+  box.querySelectorAll("input").forEach((el, i) => { if (el !== document.activeElement) el.value = wAuto(S.teams[i], i) ? "" : S.teams[i]; });
+  $("wLine").innerHTML = ROUNDS.map(r => `<li>${esc(r.name)}${r.fin ? " <b>(finale)</b>" : ""}</li>`).join("");
+  $("wPts").innerHTML = "<b>Points:</b> " + (SC.scale === "321" ? "1st gets 3, 2nd gets 2, 3rd gets 1 in every round." : "1st gets " + S.teams.length + ", last gets 1 in every round.") + " Most points wins.";
+}
+function wSave() {
+  clearTimeout(wTimer); wTimer = 0;
+  $("wTeams").querySelectorAll("input").forEach((el, i) => { if (i < S.teams.length) S.teams[i] = el.value.trim() || "Team " + (i + 1); });
+  $("teams").value = S.teams.join("\n");
+  save(); render();
+  [renderPhones, hRender, scRender, chRender].forEach(f => { try { f(); } catch (e) {} });
+}
+$("wTeams").addEventListener("input", () => { clearTimeout(wTimer); wTimer = setTimeout(wSave, 400); });
+$("wTeams").addEventListener("change", wSave);
+$("wTeams").addEventListener("keydown", e => {
+  if (e.key !== "Enter") return;
+  e.preventDefault(); wSave();
+  const nx = $("wTeams").querySelector(`input[data-i="${+e.target.dataset.i + 1}"]`); if (nx) nx.focus(); else e.target.blur();
+});
+addEventListener("pagehide", () => { if (wTimer) wSave(); });
+
 addEventListener("hashchange", route);
 route();
 
@@ -1179,7 +1254,7 @@ $("teams").addEventListener("change", () => { setTimeout(renderPhones, 0);
   S.teams = names; fixArrays();
   if (changed) { S.order = names.map((_, i) => i); S.gstart = 0; S.games = []; undoSnap = null; }
   save(); newMatch();
-  [hRender, scRender, chRender].forEach(f => { try { f(); } catch (e) {} });
+  [hRender, scRender, chRender, wRender].forEach(f => { try { f(); } catch (e) {} });
 });
 $("cats").addEventListener("change", () => {
   const c = $("cats").value.split("\n").map(x => x.trim()).filter(Boolean);
@@ -1201,7 +1276,7 @@ $("resetAll").addEventListener("click", () => {
 const BROKER = "wss://broker.emqx.io:8084/mqtt";
 let mq = null, phones = {}, roomCode = null;
 function genCode() { const a = "ABCDEFGHJKMNPQRSTUVWXYZ"; let x = ""; for (let i = 0; i < 5; i++) x += a[Math.floor(Math.random() * a.length)]; return x; }
-function netSay(t) { $("netStatus").textContent = t; }
+function netSay(t) { $("netStatus").textContent = t; $("wNet").textContent = /^(Ready|Phone connected)/.test(t) ? "" : t; }
 const T = x => "holidaze/" + roomCode + "/" + x;
 function stateMsg() {
   const alive = S.teams.map(() => false), time = S.teams.map(() => null);
@@ -1225,6 +1300,7 @@ function renderPhones() {
   livePhones().forEach(p => { if (p.team != null && p.team < seats.length && p.seat) seats[p.team][p.seat] = 1; else lobby++; });
   $("phoneList").innerHTML = S.teams.map((n, i) => `<span class="chip">${BADGE(i, 22)}${esc(n)}: <b>${seats[i].A ? "A ✓" : "A –"}</b> <b>${seats[i].B ? "B ✓" : "B –"}</b></span>`).join("") + (lobby ? `<span class="chip">Choosing a team: <b>${lobby}</b></span>` : "");
   $("hlPhones").innerHTML = $("phoneList").innerHTML;
+  $("wTeams").querySelectorAll(".wst").forEach((el, i) => { const t = seats[i] || {}; el.innerHTML = `<b>${t.A ? "A ✓" : "A –"}</b> <b>${t.B ? "B ✓" : "B –"}</b>`; });
 }
 function showJoin() {
   const base = location.href.split("#")[0].split("?")[0].replace(/[^/]*$/, "");
@@ -1236,6 +1312,9 @@ function showJoin() {
   try { new QRCode($("qr"), { text: url, width: 180, height: 180, correctLevel: QRCode.CorrectLevel.M }); } catch (e) { $("qr").style.display = "none"; }
   $("hlQr").innerHTML = "";
   try { new QRCode($("hlQr"), { text: url, width: 130, height: 130, correctLevel: QRCode.CorrectLevel.M }); } catch (e) { $("hlQr").style.display = "none"; }
+  $("wJoin").textContent = url.replace(/^https?:\/\//, "");
+  $("wQr").innerHTML = "";
+  try { new QRCode($("wQr"), { text: url, width: 520, height: 520, correctLevel: QRCode.CorrectLevel.M }); } catch (e) { $("wQr").style.display = "none"; }
   renderPhones();
 }
 function onIn(d) {
